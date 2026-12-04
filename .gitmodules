@@ -1,0 +1,3 @@
+[submodule "espsoup"]
+	path = firmware/upstream
+	url = https://github.com/pit711/espsoup-firmware.git

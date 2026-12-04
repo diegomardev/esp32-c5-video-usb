@@ -1,0 +1,34 @@
+# Procedencia y licencias
+
+El cliente JavaScript, el visor, sus pruebas y la documentación de integración
+son código de este proyecto bajo GPL-3.0-only. El formato VFL y la numeración
+de líneas se implementan siguiendo la documentación de ESPsoup.
+
+## ESPsoup y ESPARGOS
+
+Fuente fijada: [pit711/espsoup-firmware](https://github.com/pit711/espsoup-firmware)
+commit `0a7a405b370b349c056184950aa54db4e6e92c04`, conservado como submódulo.
+ESPsoup: Copyright © 2026 ESPsoup contributors / Peter Holzhauser.
+Basado en [ESPARGOS ESP-SDR](https://github.com/ESPARGOS/esp-sdr),
+Copyright © ESP-SDR contributors (ESPARGOS).
+
+Se conserva su NOTICE en `firmware/UPSTREAM-NOTICE.txt`. El upstream explica
+que sus extensiones son GPL-3.0-or-later y las versiones combinadas se distribuyen
+bajo GPL-3.0 por las partes de recepción inspiradas en C5VRX. El submódulo y sus
+dependencias mantienen sus propios avisos, incluidos ESP-DSP y ESP-IDF.
+Este proyecto todavía no distribuye un binario de ese firmware.
+
+## C5VRX
+
+Referencia: **C5VRX por Twotoz y los colaboradores de C5VRX**.
+[Repositorio canónico](https://github.com/Twotoz/C5VRX) y
+[web oficial, con enlace a su Discord](https://twotoz.github.io/C5VRX/).
+Su recepción mediante MODEM_DIAG/PARLIO inspira partes del upstream elegido;
+no se han copiado aquí LUTs, firmware ni esquemas de salida AV de C5VRX.
+Este proyecto no es una versión oficial ni está avalado por sus autores.
+
+## FPV-PitScope
+
+[Pwn3dP4nd4/FPV-PitScope](https://github.com/Pwn3dP4nd4/FPV-PitScope),
+antes FPVDesktopWiFiReceiver, se revisó como referencia. Usa RTL8812BU y su
+integración de kepyur. No se ha incorporado código GPL-2.0-only de ese proyecto.

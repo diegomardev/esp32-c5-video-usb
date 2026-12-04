@@ -1,0 +1,10 @@
+{
+  "repository": "https://github.com/pit711/espsoup-firmware",
+  "commit": "0a7a405b370b349c056184950aa54db4e6e92c04",
+  "branch_at_selection": "espsoup",
+  "version_reported": "0.7.1-dev",
+  "target": "esp32c5",
+  "esp_idf_commit": "25fe69f946311abdaf9ad56591f25fedbc20ac98",
+  "required_capabilities": ["DEMODFM", "PARLIO"],
+  "hardware_validation_in_this_project": false
+}

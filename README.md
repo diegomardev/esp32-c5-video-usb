@@ -1,0 +1,88 @@
+# ESP32-C5 Video USB
+
+**[Abrir la web experimental](https://diegomardev.github.io/esp32-c5-video-usb/)**
+
+Visor experimental de vídeo analógico PAL/NTSC por USB con un ESP32-C5.
+Proyecto independiente de [Laptimer ESP32](https://github.com/diegomardev/laptimer-esp32),
+con módulos preparados para una integración posterior.
+
+## Estado real · v0.1.0
+
+- Web funcional en español/inglés y tema claro/oscuro.
+- Parser del protocolo VFL de ESPsoup con CRC32 y límites de memoria.
+- Reconstrucción monocroma de líneas PAL/NTSC, entrelazado y caducidad de filas.
+- Transporte Web Serial, detección de capacidades y controles de un solo canal.
+- Demostración explícita con patrón sintético, sin usar la placa.
+- Pruebas automáticas de datos fragmentados, corrupción, sincronismo,
+  desconexión USB, cancelación y bloqueo del vídeo mientras hay cronometraje.
+
+**Pendiente:** preparar y comprobar un firmware de vídeo para nuestra Mini
+ESP32-C5 de 4 MB sin PSRAM, y validar la imagen con el dron real.
+La demostración y las pruebas sintéticas **no demuestran recepción física**.
+No se incluye un binario de vídeo ni un instalador hasta comprobarlo.
+Esta primera versión no modifica ni sustituye el firmware Laptimer 0.3.4.
+
+## Probar la web
+
+Abre la web y pulsa **Ver demostración**. El patrón se etiqueta como simulación
+en todo momento. Con un firmware compatible con `DEMODFM` y `PARLIO`, el botón
+**Conectar ESP32-C5** comprueba sus capacidades antes de permitir **Iniciar vídeo**.
+El firmware Laptimer se rechaza sin enviar comandos de sintonización o ganancia.
+
+El puerto solo puede estar abierto en una aplicación a la vez. El proyecto
+no graba imágenes, no sube vídeo a servidores y no guarda datos del evento.
+
+Para desarrollar localmente, con Node.js 24:
+
+```sh
+npm test
+npm run check
+npm run dev
+```
+
+La web está en `http://127.0.0.1:5180`. Chrome/Edge permiten Web Serial en HTTPS
+o localhost. El proyecto no necesita paquetes de JavaScript externos.
+
+## Preparado para integrar en Laptimer
+
+| Módulo | Responsabilidad |
+| --- | --- |
+| `web/src/protocol.mjs` | Leer líneas VFL y verificar CRC32; sin DOM ni USB |
+| `web/src/frame.mjs` | Reconstruir una imagen desde líneas; sin DOM ni USB |
+| `web/src/receiver.mjs` | Controlar el vídeo mediante un transporte inyectado y reserva de radio |
+| `web/src/transport.mjs` | Adaptador Web Serial sustituible |
+| `web/src/renderer.mjs` | Dibujar en un canvas que entrega la aplicación |
+| `web/src/app.mjs` | Pantalla de pruebas; se sustituye al integrar |
+
+La futura pantalla del Laptimer podrá reutilizar el núcleo y proporcionar
+`canStart` y `acquire` para reservar la radio y bloquear una manga mientras
+el vídeo ocupa el receptor. El navegador no debe abrir un segundo lector
+sobre el puerto que ya controla el Laptimer. El firmware integrado también
+necesitará un cambio de modo explícito y exclusión mutua.
+
+Con un solo C5, la primera integración alternará vídeo de un canal y
+cronometraje de varios pilotos. No se da por hecho que funcionen simultáneamente.
+
+[Contrato de integración](docs/INTEGRATION.md) · [Firmware y prueba física](docs/FIRMWARE.md) ·
+[Protocolo y validación](docs/VALIDATION.md).
+
+## Fuentes y créditos
+
+- **ESPsoup firmware / Peter Holzhauser y colaboradores**, basado en
+  **ESPARGOS ESP-SDR**: referencia del protocolo y demodulador VFM. Se fija
+  su fuente como submódulo para estudiar y preparar la prueba física.
+  [ESPsoup](https://github.com/pit711/espsoup-firmware),
+  [ESPARGOS ESP-SDR](https://github.com/ESPARGOS/esp-sdr).
+- **C5VRX por Twotoz y los colaboradores de C5VRX**: referencia de la recepción
+  analógica con el propio C5 y su salida CVBS. El firmware elegido de ESPsoup
+  declara partes inspiradas en su ruta PARLIO; se conserva su NOTICE.
+  [Código canónico](https://github.com/Twotoz/C5VRX),
+  [web oficial y enlace a su Discord](https://twotoz.github.io/C5VRX/).
+- **FPV-PitScope / Pwn3dP4nd4**, antes FPVDesktopWiFiReceiver: referencia de uso
+  como receptor de vídeo y analizador. Utiliza RTL8812BU; no se ha copiado
+  su decodificador GPL-2.0-only en este proyecto GPL-3.0.
+  [Repositorio](https://github.com/Pwn3dP4nd4/FPV-PitScope).
+
+Este proyecto es independiente y no es una versión oficial de esas iniciativas.
+Licencia GPL-3.0-only; las dependencias conservan sus propios avisos.
+[Procedencia y licencias](THIRD_PARTY_NOTICES.md).

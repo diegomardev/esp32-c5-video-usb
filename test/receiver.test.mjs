@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {VideoReceiver,videoOptions} from '../web/src/receiver.mjs';
+function mock(info='C5SDR 6 burst 16380'){
+ const sent=[],t={connected:true,subscribe(fn){this.listener=fn;return ()=>{};},async command(c){sent.push(c);if(c==='INFO')return info;if(c==='CAPS')return 'CAPS SPEC DEMODFM PARLIO';if(c.startsWith('VFM'))return 'OK VFM 20000000 2 128 0 0 1 400000 8192';if(c==='STOP')return 'END VFM 1 1 0 0 1 1 0 stop';return 'OK';}};return {t,sent};
+}
+test('detects existing Laptimer firmware using only INFO and refuses to retune it',async()=>{
+ const {t,sent}=mock('INFO widscan58|esp32c5|1|0.3.4'),r=new VideoReceiver({transport:t});await assert.rejects(r.identify(),/Laptimer/);assert.deepEqual(sent,['INFO']);await assert.rejects(r.start(),/unavailable/);assert.equal(sent.length,1);
+});
+test('checks firmware capabilities before changing the radio',async()=>{
+ const {t}=mock();t.command=async c=>c==='INFO'?'C5SDR 6 burst 16380':'CAPS SPEC';await assert.rejects(new VideoReceiver({transport:t}).identify(),/DEMODFM/);
+});
+test('reserves the radio, configures one channel without saving, and releases on stop',async()=>{
+ const {t,sent}=mock();let reserved=0,released=0;const r=new VideoReceiver({transport:t,acquire:async()=>{reserved++;return ()=>released++;}});await r.identify();await r.start();assert.equal(r.state,'receiving');assert.equal(reserved,1);assert.ok(sent.includes('FREQ 5841'));assert.ok(sent.includes('GAIN MANUAL 34'));assert.ok(sent.includes('VFMSRC 1'));assert.ok(!sent.some(c=>/SAVE|FLASH|STORE|CFG/.test(c)));await r.stop();assert.equal(r.state,'ready');assert.equal(released,1);assert.equal(sent.at(-1),'STOP');
+});
+test('timing guard blocks video before acquiring or changing anything',async()=>{
+ const {t,sent}=mock();const r=new VideoReceiver({transport:t,canStart:()=>false,acquire:async()=>{throw Error('must not acquire');}});await r.identify();await assert.rejects(r.start(),/timing/);assert.deepEqual(sent,['INFO','CAPS']);
+});
+test('cancelling startup stops after the current command and releases the radio',async()=>{
+ const {t,sent}=mock();let releaseCommand,released=0;const original=t.command;t.command=c=>{if(c.startsWith('FREQ')){sent.push(c);return new Promise(resolve=>releaseCommand=resolve);}return original(c);};const r=new VideoReceiver({transport:t,acquire:async()=>()=>released++});await r.identify();const start=r.start();await new Promise(resolve=>setTimeout(resolve,0));const stop=r.stop();releaseCommand('OK');await Promise.all([start,stop]);assert.ok(!sent.some(c=>c.startsWith('VFM ')));assert.equal(released,1);assert.equal(r.state,'ready');
+});
+test('spontaneous end and disconnect free ownership without a stale stop request',async()=>{
+ const {t,sent}=mock();let released=0;const r=new VideoReceiver({transport:t,acquire:async()=>()=>released++});await r.identify();await r.start();t.listener({kind:'text',line:'END VFM 1 1 0 0 1 1 0 stalled'});assert.equal(r.state,'ready');await r.stop();assert.equal(sent.filter(c=>c==='STOP').length,0);assert.equal(released,1);t.listener({kind:'closed'});assert.equal(r.state,'disconnected');assert.equal(r.identified,false);
+});
+test('settings are bounded and invalid inputs produce no USB commands',()=>{
+ for(const value of [{frequency:6000},{gain:100},{pixels:512},{standard:3},{budget:900}])assert.throws(()=>videoOptions(value));
+});

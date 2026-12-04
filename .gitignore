@@ -1,0 +1,8 @@
+node_modules/
+work/
+build*/
+.env*
+*.bin
+*.cs16
+*.log
+.DS_Store
