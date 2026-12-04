@@ -27,5 +27,17 @@ export class VideoReceiver{
  async stop(){this.generation++;if(this.state==='disconnected')return;this.change('stopping');await this.operation?.catch(()=>{});
   try{if(this.streaming&&this.transport.connected)await this.transport.command('STOP',l=>l.startsWith('END VFM '),8000);}finally{this.streaming=false;this.release?.();this.release=null;if(this.transport.connected)this.change('ready');}
  }
+ async diagnostics(){
+  if(this.state!=='ready'||!this.transport.connected||!this.identified||!this.canStart())throw Error('Stop video before reading diagnostics');
+  const generation=this.generation,report=[],release=await this.acquire();
+  if(typeof release!=='function')throw Error('Radio lease unavailable');
+  try{
+   for(const [command,prefix] of [['DSTAT?','DSTAT'],['PSTAT?','PSTAT'],['DCCAL?','DCCAL'],['GAIN?','GAIN '],['PCFG?','PCFG']]){
+    if(generation!==this.generation||this.state!=='ready')throw Error('Video state changed during diagnostics');
+    report.push(await this.transport.command(command,line=>line.startsWith(prefix),4000));
+   }
+   return report.join('\n');
+  }finally{release();}
+ }
  async destroy(){await this.stop();this.unsubscribe();}
 }

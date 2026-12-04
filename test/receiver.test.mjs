@@ -32,3 +32,8 @@ test('requests colour and twice the old USB budget by default, with no save comm
 test('refuses colour before retuning when the firmware lacks VFMCOLOR; mono remains available',async()=>{
  const {t,sent}=mock(),original=t.command;t.command=c=>c==='CAPS'?Promise.resolve('CAPS DEMODFM PARLIO'):original(c);const r=new VideoReceiver({transport:t});await r.identify();await assert.rejects(r.start(),/VFMCOLOR/);assert.deepEqual(sent,['INFO']);await r.start({color:false});assert.ok(sent.includes('VFM 2 2 128 0 0 1 800'));assert.equal(r.frame.colorEnabled,false);
 });
+
+test('reads capture/sync/DC diagnostics only after stopping and never changes radio settings',async()=>{
+ const {t,sent}=mock(),base=t.command;t.command=async c=>c.endsWith('?')?(sent.push(c),c==='DSTAT?'?'DSTAT vfm blocks 10':c==='PSTAT?'?'PSTAT lost 0':c==='DCCAL?'?'DCCAL after 0 0':c==='PCFG?'?'PCFG edge 0':'GAIN MANUAL 34'):base(c);
+ const r=new VideoReceiver({transport:t});await r.identify();await r.start();const count=sent.length;await assert.rejects(r.diagnostics(),/Stop video/);assert.equal(sent.length,count);await r.stop();const before=sent.length,report=await r.diagnostics();assert.deepEqual(sent.slice(before),['DSTAT?','PSTAT?','DCCAL?','GAIN?','PCFG?']);assert.ok(report.includes('PSTAT lost 0'));
+});

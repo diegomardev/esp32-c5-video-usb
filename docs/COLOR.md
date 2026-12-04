@@ -45,3 +45,6 @@ con la cámara real debe comprobarse por separado.
 El color es una capa de baja resolución, recibida en menos líneas que la
 luminancia. La interpolación mejora su presentación; no recupera detalles
 que la placa no ha capturado. Las capturas privadas no se publican en GitHub.
+
+La prueba visual con la cámara ya mostró color recibido y defectos intensos.
+La revisión y las mediciones pendientes están en [RECEIVER-REVIEW.md](RECEIVER-REVIEW.md).

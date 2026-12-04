@@ -1,6 +1,6 @@
 {
   "name": "esp32-c5-video-usb",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "Visor experimental de vídeo analógico PAL/NTSC por USB con ESP32-C5, preparado para integrar en Laptimer.",

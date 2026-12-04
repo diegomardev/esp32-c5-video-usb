@@ -6,7 +6,7 @@ Visor experimental de vídeo analógico PAL/NTSC por USB con un ESP32-C5.
 Proyecto independiente de [Laptimer ESP32](https://github.com/diegomardev/laptimer-esp32),
 con módulos preparados para una integración posterior.
 
-## Estado real · v0.2.0
+## Estado real · v0.2.1
 
 - Web funcional en español/inglés y tema claro/oscuro.
 - Parser del protocolo VFL de ESPsoup con CRC32 y límites de memoria.
@@ -33,7 +33,8 @@ al Laptimer; los datos se conservan y se guarda un respaldo antes de probar.
 
 La nueva ruta de color ha pasado pruebas RGB y con la salida real del
 demodulador C usando patrones PAL/NTSC. La prueba de color con la cámara
-real sigue pendiente.
+real mostró color recibido, pero bandas fuertes y sincronismo inestable.
+Todavía no se da por válida su calidad. Ver [revisión de recepción](docs/RECEIVER-REVIEW.md).
 
 ## Probar la web
 
@@ -89,6 +90,8 @@ cronometraje de varios pilotos. No se da por hecho que funcionen simultáneament
 - **C5VRX por Twotoz y los colaboradores de C5VRX**: referencia de la recepción
   analógica con el propio C5 y su salida CVBS. El firmware elegido de ESPsoup
   declara partes inspiradas en su ruta PARLIO; se conserva su NOTICE.
+  La [revisión de recepción](docs/RECEIVER-REVIEW.md) también contrasta sus
+  hallazgos de saturación, DC, fase de muestreo y demodulación D32-R2.
   [Código canónico](https://github.com/Twotoz/C5VRX),
   [web oficial y enlace a su Discord](https://twotoz.github.io/C5VRX/).
 - **FPV-PitScope / Pwn3dP4nd4**, antes FPVDesktopWiFiReceiver: referencia de uso
