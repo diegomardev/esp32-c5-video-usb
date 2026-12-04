@@ -10,7 +10,8 @@ El porcentaje de filas recibidas no mide la calidad visual de esas filas.
 
 La herramienta externa no pudo abrir `/dev/ttyACM0` porque la web ya lo tenía
 abierto. Por tanto **no se realizó** la comparación nativa de tres sintonías,
-ni se obtuvo IQ crudo en esta prueba. Los archivos de preflight de esa
+ni se obtuvo IQ crudo en esta prueba. Después se recuperaron los contadores
+acumulados mediante el nuevo diagnóstico Web Serial, sin abrir otro puerto. Los archivos de preflight de esa
 herramienta solo contienen ruido sin VTX y no sirven como captura de la cámara.
 No se identifica todavía la causa física de las bandas. CRC cero solo descarta
 corrupción detectada en los paquetes recibidos; no demuestra que la captura,
@@ -76,3 +77,45 @@ La próxima prueba corta debe conservar esos datos antes de desconectar:
 
 No se ha cambiado el firmware ni se ha probado una nueva calibración física
 como resultado de esta revisión. Las imágenes de la cámara permanecen privadas.
+
+## Contadores recuperados por la web tras la revisión
+
+La v0.2.1 leyó los contadores de la última ejecución que seguían en RAM.
+La duración del modo VFM fue 69,20 s; **no mide el tiempo que estuvo encendido
+el VTX** y puede incluir ausencia de señal. Son promedios/acumulados, no una
+comparación controlada de sintonías.
+
+| Medida | Valor |
+| --- | ---: |
+| Bytes de captura contabilizados | 2767831040 |
+| Bytes perdidos en PARLIO | 655360 (~0,0237 %) |
+| Overruns / late | 16 / 10 |
+| Duty comunicado | 0,9998 |
+| Trabajo medio | 4,18 ciclos/byte |
+| Ventana elegida / pico inicial | lsb 6 / peak 250 |
+| Líneas contabilizadas / emitidas | 628527 / 205286 |
+| Líneas omitidas por presupuesto | 373726 |
+| Readquisiciones / pérdidas de lock | acq 6 / relocks 5 |
+| Líneas de color / burst débil | 23188 / 3 |
+| Ganancia | MANUAL 34, force 1 |
+| DC antes y después | I −0,03 / Q −0,39 cuentas ADC8 |
+| Sincronismo tip / blank | −1225 / +449 kHz |
+| Borde de captura | PEDGE 0 |
+
+Esto confirma ganancia forzada y DC residual pequeño en la medición; no
+sustenta copiar otro AGC ni recalibrar DC a ciegas. El pico es el medido al
+arrancar la ventana, no una medida continua que descarte clipping posterior.
+Las pérdidas de captura son pequeñas en el promedio, pero hubo overruns;
+no se descartan sobrecargas transitorias. Las muchas líneas omitidas por
+presupuesto explican parte de la mezcla de edades de imagen, no demuestran
+la causa de las bandas estáticas.
+
+El discriminador PARLIO de ESPsoup toma diferencias separadas 0,1 µs y su
+intervalo sin ambigüedad es ±5 MHz. Con esos niveles, la estimación de blanco
+nominal cae aproximadamente en +4,3…4,6 MHz (depende del nivel compuesto de la
+cámara). Queda poco margen positivo para ruido y excursiones. **Es una
+hipótesis de aliasing**, no una medición de la frecuencia instantánea de
+cada píxel. Justifica comparar LO 5841 y 5843 MHz (sintonía fina −2 y 0)
+antes de modificar LUTs o filtros. El valor por defecto sigue en −2 hasta
+obtener una comparación real. Después, si persisten las bandas, contrastar
+el borde de muestreo manteniendo el resto fijo.
