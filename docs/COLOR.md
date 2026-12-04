@@ -101,3 +101,27 @@ URLs con hash de contenido para CSS y para todo el grafo ESM: un cambio en
 un módulo también cambia las URLs de los módulos que lo importan. Esto evita
 que la caché mezcle control USB, reconstrucción y pantalla de versiones distintas.
 El árbol fuente sigue disponible sin transformar para desarrollo y pruebas.
+
+
+## Recuperación de señal · visor 0.3.4
+
+Una captura del visor arrancada antes de encender el VTX eligió `lsb 2`,
+con pico 4: casi solo ruido. El arranque del VTX produjo unas pocas líneas
+válidas y después se perdió el sincronismo, mientras la captura conservaba
+esa ventana de bits demasiado pequeña. El diagnóstico comunicó cero errores
+CRC; no se atribuye esa pérdida a corrupción del transporte USB.
+
+Si pasan 1,5 segundos sin filas de imagen válidas, el controlador detiene
+VFM, vuelve a configurar la misma frecuencia/ganancia, selecciona `PLSB AUTO`
+y reinicia VFM para medir de nuevo el nivel. Todo ocurre en el mismo puerto
+y con la misma reserva de radio, sin escribir flash. Un flujo sano no se
+reinicia por tiempo. Los heartbeats disparan la comprobación incluso con la
+pestaña en segundo plano. Los paquetes reiniciados comienzan una secuencia
+nueva, por lo que también se limpia el estado del ensamblador.
+
+La interfaz informa del reajuste debajo del vídeo, mantiene libre la imagen
+y permite detenerlo durante la operación. Desconectar o detener cancela el
+reinicio pendiente; los fallos de comando se muestran y no generan otra
+captura oculta. «Diagnóstico de recepción» incluye el número de reajustes.
+Las pruebas cubren ausencia de VTX, filas válidas, cancelación, desconexión,
+fallo de resintonía y el ACK de un nuevo VFM que coincide con una parada.
