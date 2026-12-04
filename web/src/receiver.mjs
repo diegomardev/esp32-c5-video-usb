@@ -4,7 +4,7 @@ export function videoOptions(value={}){const o={frequency:5843,gain:34,pixels:25
  if(!['iq','d32'].includes(o.capture)||!Number.isInteger(o.frequency)||o.frequency<5345||o.frequency>5945||!Number.isInteger(o.gain)||o.gain<30||o.gain>45||![64,128,256].includes(o.pixels)||![0,1,2].includes(o.standard)||!Number.isInteger(o.budget)||o.budget<50||o.budget>850||typeof o.color!=='boolean'||![8,16,32].includes(o.segments)||!Number.isInteger(o.loOffset)||o.loOffset< -3||o.loOffset>3)throw Error('Invalid video settings');return o;
 }
 export class VideoReceiver{
- constructor({transport,canStart=()=>true,acquire=async()=>()=>{},onState=()=>{},now=()=>performance.now(),recoveryAfterMs=1500}){Object.assign(this,{transport,canStart,acquire,onState,now,recoveryAfterMs});this.recoveries=0;this.frame=new VideoFrame();this.state='disconnected';this.generation=0;this.errors=0;this.unsubscribe=transport.subscribe(m=>this.message(m));}
+ constructor({transport,canStart=()=>true,acquire=async()=>()=>{},onState=()=>{},now=()=>performance.now(),recoveryAfterMs=1500}){Object.assign(this,{transport,canStart,acquire,onState,now,recoveryAfterMs});this.endSerial=0;this.recoveries=0;this.frame=new VideoFrame();this.state='disconnected';this.generation=0;this.errors=0;this.unsubscribe=transport.subscribe(m=>this.message(m));}
  change(state,error=null){this.state=state;this.onState({state,error});}
  message(m){
   if(m.kind==='picture'&&this.state==='receiving'){
@@ -15,7 +15,7 @@ export class VideoReceiver{
   }else if(m.kind==='color'&&this.state==='receiving')this.frame.ingestColor(m,this.now());
   else if(m.kind==='error'){this.errors++;this.checkSignal();}
   else if(m.kind==='fault'||m.kind==='closed'){this.streaming=false;this.generation++;this.identified=false;this.release?.();this.release=null;this.change('disconnected',m.error??null);}
-  else if(m.kind==='text'&&m.line.startsWith('END VFM ')){this.lastEnd=m.line;this.streaming=false;if(this.state==='receiving'){this.release?.();this.release=null;this.change('ready');}}
+  else if(m.kind==='text'&&m.line.startsWith('END VFM ')){this.lastEnd=m.line;this.endSerial++;this.streaming=false;if(this.state==='receiving'){this.release?.();this.release=null;this.change('ready');}}
  }
  async configureStream(options,generation){
   this.framed=this.capabilities.has('VFRAMES');
@@ -23,12 +23,16 @@ export class VideoReceiver{
   for(const command of commands){if(generation!==this.generation)return;await this.transport.command(command);}
   if(generation!==this.generation)return;
   this.frame.reset(this.state==='recovering');this.frame.colorEnabled=options.color;
+  const endSerial=this.endSerial;
   await this.transport.command(`VFM 2 2 ${options.pixels} ${options.standard} 0 1 ${options.budget}${options.color?` ${this.framed?16:options.capture==='d32'?32:options.segments} 0 ${options.capture==='d32'?1:2}`:''}`,l=>l.startsWith('OK VFM '),8000);
   if(generation!==this.generation){
    // A manual stop must still stop a VFM that was acknowledged meanwhile.
    if(this.transport.connected&&this.state==='stopping')this.streaming=true;
    return;
   }
+  // OK and END can arrive in one USB read, before the command promise resumes.
+  // Never mark an already ended device stream as receiving.
+  if(this.endSerial!==endSerial)throw Error('Capture ended during startup: '+this.lastEnd);
   this.streaming=true;this.lastVideoAt=this.now();this.change('receiving');
  }
  checkSignal(){

@@ -165,3 +165,18 @@ escritura. Las lecturas de preparación y respaldo consumen y validan también
 el digest final del protocolo READ_FLASH. El firmware independiente no cambia.
 Un error de comunicación o hash impide declarar la instalación verificada;
 se cierra el puerto sin ordenar arrancar una aplicación sin verificar.
+
+
+### Visor 0.5.2
+
+Corrige el estado del receptor cuando `OK VFM` y `END VFM` llegan juntos por
+USB: una captura que ya terminó no se presenta de nuevo como Recibiendo al
+resolver la promesa de inicio. Se prueba en inicio y readquisición. El firmware
+independiente se mantiene en `video-usb-0.3.0`, sin cambios RF ni binarios.
+
+
+La interfaz se exporta como `mountVideoViewer` (`web/src/viewer.mjs`) y plantilla
+`viewer-template.mjs`. La web independiente y VRX usan ese componente; la sesión
+USB/radio se puede inyectar sin reescribir los controles ni el renderizado.
+Tras editar el workspace de `web/index.html` o `web/style.css`, ejecutar
+`npm run sync-viewer`; la prueba de equivalencia comprueba el HTML y CSS.

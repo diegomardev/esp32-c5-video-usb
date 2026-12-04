@@ -1,69 +1,12 @@
-import {FlasherView} from './flasher-view.mjs';
 // SPDX-License-Identifier: GPL-3.0-only
-import {WebSerialTransport} from './transport.mjs';
-import {selectEspPort} from './usb-port.mjs';
-import {VideoReceiver} from './receiver.mjs';
-import {readVideoPreferences,saveVideoPreferences,recommendedVideoOptions} from './video-preferences.mjs';
-import {VideoFrame} from './frame.mjs';
-import {CanvasVideoView} from './renderer.mjs';
-import {demoPackets,demoColorPackets} from './demo.mjs';
-const $=s=>document.querySelector(s),transport=new WebSerialTransport(),renderer=new CanvasVideoView($('#video'));
-let language=localStorage.getItem('video-language')??'es',theme=localStorage.getItem('video-theme')??'dark',demo=false,demoFrame=null,demoSeq=0,lastDemo=-Infinity,lastPaint=-Infinity,busy=false,error='';
-const en={flashVideo:'Install video firmware',frames:'FPS · Pictures',recommended:'Use recommended settings',motionMode:'Reduce image trails',captureMode:'Capture',captureBaseline:'Baseline · IQ',captureExperimental:'Experimental · C5VRX D32',brand:'ANALOG VIDEO · USB',eyebrow:'ANALOG VIDEO · EXPERIMENTAL COLOUR',colorCoverage:'Received colour',colorMode:'Picture',colorOption:'Colour',monoOption:'Black and white',fineTune:'Fine tuning · MHz',saturation:'Saturation',deinterlace:'Smooth interlacing',title:'The picture, from the radio.',intro:'An independent PAL/NTSC video experiment over USB, designed for future Laptimer integration.',notice:'First real NTSC reception achieved with the experimental firmware. Picture quality and stability are still being tested. The video-only firmware installer is included.',sync:'Sync',coverage:'Recent rows',lines:'Received lines',freshness:'Compatible firmware sends complete pictures from one field. An invalid or missing picture leaves the last valid picture on screen; the sync status indicates its age.',diagnostics:'Reception diagnostics',diagnosticsInfo:'Stopping reads capture loss, sync and calibration over the same USB port.',readDiagnostics:'Read diagnostics',controlLabel:'RECEIVER',controlTitle:'One channel at a time.',channel:'Video channel',frequency:'Frequency · MHz',gain:'Gain',standard:'Standard',resolution:'Pixels per line',connect:'Connect ESP32-C5',start:'Start video',stop:'Stop',demo:'View demo',details:'Preparing the test',prepare:'This installer loads the independent video-only firmware, temporarily replacing the lap timer. Return to the Laptimer website to reinstall its unified firmware. Saved NVS/events/lap journal are preserved. The VTX can turn on before or after video starts: if valid lines stop arriving, the viewer readjusts capture automatically. Two websites cannot open the same USB port at once.',firmwareGuide:'Firmware guide ↗',integrationLabel:'READY FOR LAPTIMER',integrationTitle:'A reusable viewer.',integrationText:'Protocol, picture assembly, USB transport and rendering are separate. A future integration can share the interface and reserve the radio before starting video.',architecture:'View architecture ↗'};
-const es={};document.querySelectorAll('[data-i18n]').forEach(e=>es[e.dataset.i18n]=e.textContent);
-const t=(a,b)=>language==='en'?b:a;
-function preferences(){document.documentElement.lang=language;document.documentElement.dataset.theme=theme;document.title=t('ESP32-C5 · Vídeo por USB','ESP32-C5 · USB video');for(const e of document.querySelectorAll('[data-i18n]'))e.textContent=(language==='en'?en:es)[e.dataset.i18n];$('#language').textContent=language==='en'?'ES':'EN';$('#language').setAttribute('aria-label',language==='en'?'Cambiar a español':'Switch to English');$('#theme').textContent=theme==='dark'?'☀':'☾';$('#theme').setAttribute('aria-label',t('Cambiar tema','Change theme'));$('#video').setAttribute('aria-label',t('Imagen de vídeo analógico','Analog video image'));renderState();}
-const receiver=new VideoReceiver({transport,onState:({error:message})=>{if(message)error=message;renderState();}});
-const flasher=new FlasherView({language:()=>language,
- appBusy:()=>busy||['receiving','recovering','starting','stopping'].includes(receiver.state),
- notify:message=>{error=message;renderState();},getPort:()=>transport.port,
- disconnectApp:async()=>{await receiver.stop();await transport.close();},
- onBusy:value=>{busy=value;renderState();},
- onReconnect:async port=>{busy=true;error='';renderState();try{await transport.open(port);await receiver.identify();}catch(e){error=e.message;await transport.close();}finally{busy=false;renderState();}}
+import {mountVideoViewer} from './viewer.mjs';
+import {FlasherView} from './flasher-view.mjs';
+let viewer;
+const updateFlasher=()=>{if(viewer)document.querySelector('#flash-video').disabled=viewer.isBusy();};
+viewer=mountVideoViewer({onState:updateFlasher});
+const flasher=new FlasherView({language:viewer.language,appBusy:viewer.isBusy,
+ notify:viewer.setError,getPort:()=>viewer.transport.port,disconnectApp:viewer.disconnect,
+ onBusy:viewer.setBusy,onReconnect:async port=>{viewer.setBusy(true);viewer.setError('');try{await viewer.connectPort(port);}catch(e){viewer.setError(e.message);await viewer.disconnect();}finally{viewer.setBusy(false);}}
 });
-$('#flash-video').addEventListener('click',()=>flasher.open());
-function renderState(){
- const active=['receiving','recovering'].includes(receiver.state),connected=transport.connected,transition=busy||['starting','stopping','recovering'].includes(receiver.state);
- $('#flash-video').disabled=transition||active;
- $('#connect').textContent=connected?t('Desconectar ESP32-C5','Disconnect ESP32-C5'):t('Conectar ESP32-C5','Connect ESP32-C5');$('#connect').disabled=transition;
- $('#start').disabled=!connected||receiver.state!=='ready'||transition||demo;$('#stop').disabled=!active||busy;$('#demo').disabled=connected||transition;$('#demo').textContent=demo?t('Cerrar demostración','Close demo'):t('Ver demostración','View demo');
- for(const field of ['channel','frequency','gain','standard','pixels','color-mode','lo-offset','capture-mode'])$('#'+field).disabled=active||transition||demo;
- $('#source').dataset.mode=demo?'demo':receiver.state;$('#source').textContent=demo?t('DEMOSTRACIÓN · SIN RF','DEMO · NO RF'):active?t('ESP32-C5 · USB','ESP32-C5 · USB'):connected?t('USB CONECTADO','USB CONNECTED'):t('SIN CONEXIÓN','DISCONNECTED');
- $('#recommended').disabled=active||transition||demo;
- $('#read-diagnostics').disabled=!connected||receiver.state!=='ready'||transition;$('#demo-watermark').hidden=!demo;$('#demo-watermark').textContent=t('DEMOSTRACIÓN · SIN SEÑAL RF','DEMO · NO RF SIGNAL');
- const messages={disconnected:t('Sin conexión USB.','USB disconnected.'),ready:t('Firmware compatible. Listo para iniciar.','Compatible firmware. Ready to start.'),starting:t('Preparando captura de un canal…','Preparing single-channel capture…'),receiving:receiver.framed?t('Recibiendo fotogramas completos.','Receiving complete pictures.'):t('Recibiendo líneas de vídeo.','Receiving video lines.'),recovering:t('Reajustando señal automáticamente…','Automatically readjusting the signal…'),stopping:t('Deteniendo captura…','Stopping capture…')};
- $('#status').textContent=error||(demo?t('Patrón sintético. No mide ni recibe RF.','Synthetic pattern. No RF measurement or reception.'):messages[receiver.state]??'');
-}
-const bands=[['R',[5658,5695,5732,5769,5806,5843,5880,5917]],['A',[5865,5845,5825,5805,5785,5765,5745,5725]],['B',[5733,5752,5771,5790,5809,5828,5847,5866]],['E',[5705,5685,5665,5645,5885,5905,5925,5945]],['F',[5740,5760,5780,5800,5820,5840,5860,5880]],['L',[5362,5399,5436,5473,5510,5547,5584,5621]]];
-$('#channel').innerHTML=bands.map(([band,fs])=>`<optgroup label="${band}">${fs.map((f,i)=>`<option value="${band}${i+1}" data-frequency="${f}" ${band==='R'&&i===5?'selected':''}>${band}${i+1} · ${f} MHz</option>`).join('')}</optgroup>`).join('')+'<option value="manual">Manual</option>';
-$('#channel').addEventListener('change',()=>{const f=$('#channel').selectedOptions[0].dataset.frequency;if(f)$('#frequency').value=f;});$('#frequency').addEventListener('input',()=>$('#channel').value='manual');
-const storedOptions=readVideoPreferences(localStorage);
-function currentVideoOptions(){return {frequency:Number($('#frequency').value),gain:Number($('#gain').value),pixels:Number($('#pixels').value),standard:Number($('#standard').value),color:$('#color-mode').value==='color',loOffset:Number($('#lo-offset').value),capture:$('#capture-mode').value};}
-function applyVideoOptions(options){
- for(const [field,value] of Object.entries({frequency:options.frequency,gain:options.gain,pixels:options.pixels,standard:options.standard,'color-mode':options.color?'color':'mono','lo-offset':options.loOffset,'capture-mode':options.capture}))$('#'+field).value=String(value);
- const matchingChannel=[...$('#channel').options].find(o=>Number(o.dataset.frequency)===options.frequency);$('#channel').value=matchingChannel?.value??'manual';
-}
-applyVideoOptions(storedOptions);
-$('#recommended').addEventListener('click',()=>{const options=recommendedVideoOptions(receiver.identified?receiver.capabilities:null);applyVideoOptions(options);$('#saturation').value='1';$('#motion-mode').checked=true;$('#deinterlace').checked=true;saveVideoPreferences(localStorage,options);});
-for(const field of ['channel','frequency','gain','standard','pixels','color-mode','lo-offset','capture-mode'])$('#'+field).addEventListener('change',()=>{try{saveVideoPreferences(localStorage,currentVideoOptions());}catch{/* incomplete input stays unsaved */}});
-$('#language').addEventListener('click',()=>{language=language==='es'?'en':'es';localStorage.setItem('video-language',language);preferences();});$('#theme').addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';localStorage.setItem('video-theme',theme);preferences();});
-$('#connect').addEventListener('click',async()=>{if(busy)return;if(demo){demo=false;demoFrame=null;renderer.clear();}busy=true;error='';renderState();try{
- if(transport.connected){await receiver.stop();await transport.close();}
- else{if(!navigator.serial)throw Error(t('Usa Chrome o Edge en HTTPS o localhost.','Use Chrome or Edge on HTTPS or localhost.'));const port=await selectEspPort(navigator.serial);await transport.open(port);await receiver.identify();if($('#capture-mode').value==='d32'&&!receiver.capabilities.has('VBSD32')){$('#capture-mode').value='iq';saveVideoPreferences(localStorage,currentVideoOptions());}}
- }catch(e){error=e.message;await transport.close();}finally{busy=false;renderState();}});
-$('#start').addEventListener('click',async()=>{error='';$('#diagnostics-output').textContent='';try{const options=currentVideoOptions();saveVideoPreferences(localStorage,options);await receiver.start(options);}catch(e){error=e.message;}renderState();});
-async function readDiagnostics(){busy=true;renderState();try{$('#diagnostics-output').textContent=await receiver.diagnostics();}catch(e){error=e.message;}finally{busy=false;renderState();}}
-$('#read-diagnostics').addEventListener('click',readDiagnostics);
-$('#stop').addEventListener('click',async()=>{try{await receiver.stop();await readDiagnostics();}catch(e){error=e.message;}renderState();});
-$('#demo').addEventListener('click',()=>{demo=!demo;error='';if(demo){demoFrame=new VideoFrame();demoFrame.colorEnabled=true;demoSeq=0;lastDemo=-Infinity;}else renderer.clear();renderState();});
-function paint(at){requestAnimationFrame(paint);if(document.hidden)return;
- if(demo&&at-lastDemo>=125){lastDemo=at;const seq=demoSeq++;for(const packet of demoPackets(seq))demoFrame.ingest(packet,at);for(const packet of demoColorPackets(seq))demoFrame.ingestColor(packet,at);}
- if(at-lastPaint<((demo?demoFrame:receiver.frame).wholePicture?16:40))return;lastPaint=at;const frame=demo?demoFrame:receiver.frame,state=frame.status(at),active=demo||['receiving','recovering'].includes(receiver.state);
- frame.saturation=Number($('#saturation').value);frame.deinterlace=$('#deinterlace').checked;frame.coherent=$('#motion-mode').checked;if(active)renderer.draw(frame,at);else renderer.clear();
- $('#fps').textContent=active&&state.whole?`${state.fps.toFixed(1)} fps · ${state.frames}`:'—';
- $('#format').textContent=active?`${state.standard} · ${state.width} × ${state.height} · ${state.color?(state.colorCoverage>0?t('Color','Colour'):t('Buscando color','Searching for colour')):'B/N'}`:'PAL / NTSC · Color';$('#sync').textContent=active?(state.whole&&!state.locked?t(`Último válido · hace ${(state.staleMs/1000).toFixed(1)} s`,`Last valid · ${(state.staleMs/1000).toFixed(1)} s ago`):state.locked?t('Estable','Locked'):t('Buscando','Searching')):'—';$('#coverage').textContent=active?Math.round(state.coverage*100)+'%':'0%';$('#lines').textContent=active?state.lines.toLocaleString(language):'0';$('#color-coverage').textContent=active?Math.round(state.colorCoverage*100)+'%':'0%';$('#errors').textContent=String(transport.parser?.stats.crcErrors??0);
- // Sync is reported below the picture. Never dim or cover an active stream.
- $('#overlay').hidden=active;
- $('#overlay-title').textContent=t('Esperando imagen','Waiting for picture');$('#overlay-note').textContent=t('Conecta un C5 con firmware compatible o abre la demostración.','Connect a C5 with compatible firmware or open the demo.');
-}
-preferences();requestAnimationFrame(paint);
+document.querySelector('#flash-video').addEventListener('click',()=>flasher.open());
+updateFlasher();

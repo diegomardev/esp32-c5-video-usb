@@ -1,6 +1,6 @@
 {
   "name": "esp32-c5-video-usb",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "type": "module",
   "description": "Visor experimental de vídeo analógico PAL/NTSC por USB con ESP32-C5, preparado para integrar en Laptimer.",
@@ -9,7 +9,8 @@
     "test": "node --test test/*.test.mjs",
     "check": "node scripts/check.mjs",
     "dev": "node scripts/serve.mjs",
-    "build": "node scripts/build-web.mjs"
+    "build": "node scripts/build-web.mjs",
+    "sync-viewer": "node scripts/sync-viewer.mjs"
   },
   "engines": {
     "node": ">=24"
