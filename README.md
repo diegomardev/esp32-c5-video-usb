@@ -92,6 +92,9 @@ cronometraje de varios pilotos. No se da por hecho que funcionen simultáneament
   declara partes inspiradas en su ruta PARLIO; se conserva su NOTICE.
   La [revisión de recepción](docs/RECEIVER-REVIEW.md) también contrasta sus
   hallazgos de saturación, DC, fase de muestreo y demodulación D32-R2.
+  La prueba aislada `firmware/experiments/bs-bench` reutiliza su programa
+  `main/d32.bsasm` y su modelo de referencia para medir BitScrambler;
+  no es todavía una nueva ruta de vídeo ni una versión oficial de C5VRX.
   [Código canónico](https://github.com/Twotoz/C5VRX),
   [web oficial y enlace a su Discord](https://twotoz.github.io/C5VRX/).
 - **FPV-PitScope / Pwn3dP4nd4**, antes FPVDesktopWiFiReceiver: referencia de uso

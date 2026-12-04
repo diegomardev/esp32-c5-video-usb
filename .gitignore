@@ -8,3 +8,5 @@ build*/
 .DS_Store
 __pycache__/
 *.pyc
+firmware/experiments/bs-bench/sdkconfig
+firmware/experiments/bs-bench/sdkconfig.old

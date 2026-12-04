@@ -25,8 +25,13 @@ Este proyecto todavía no distribuye un binario de ese firmware.
 Referencia: **C5VRX por Twotoz y los colaboradores de C5VRX**.
 [Repositorio canónico](https://github.com/Twotoz/C5VRX) y
 [web oficial, con enlace a su Discord](https://twotoz.github.io/C5VRX/).
-Su recepción mediante MODEM_DIAG/PARLIO inspira partes del upstream elegido;
-no se han copiado aquí LUTs, firmware ni esquemas de salida AV de C5VRX.
+Su recepción mediante MODEM_DIAG/PARLIO inspira partes del upstream elegido.
+El banco aislado `firmware/experiments/bs-bench` reutiliza su programa
+`main/d32.bsasm`, incluida su LUT, sin modificar, de la revisión
+`8fd2055607b3a7b1f5f7a37f8e2583b0d55a3b7f`. El generador de vectores adapta
+el modelo `research/sim.py::_pair_codes` de esa misma revisión. Se conservan
+los comentarios, la licencia GPL-3.0-only y la procedencia en
+`firmware/vendor/c5vrx/`. No se ha incorporado su esquema DAC ni su aplicación AV.
 Este proyecto no es una versión oficial ni está avalado por sus autores.
 
 ## FPV-PitScope

@@ -26,7 +26,8 @@ la demodulación o el ensamblado sean correctos.
   Se revisaron `README.md`, `AGENTS.md`, `docs/FINDINGS.md`, `main/dsp.h`,
   `main/calibration_sphase.c`, `main/d32.bsasm`, `research/nl_tracker.py` y
   la documentación histórica de AGC. Se usa su investigación como referencia;
-  esta revisión no incorpora sus LUTs ni su ruta DAC.
+  el banco aislado añadido después reutiliza su programa y LUT D32 con
+  atribución. No se ha incorporado su ruta DAC al receptor USB.
 - **FPV-PitScope / Pwn3dP4nd4**, revisión actual `369da2792251b2b79e5d482f61233c4c9b5cf89b`:
   [repositorio](https://github.com/Pwn3dP4nd4/FPVDesktopWiFiReceiver).
   Su `src/radio_backend.cpp` activa el filtro peine de su núcleo.
@@ -119,3 +120,45 @@ cada píxel. Justifica comparar LO 5841 y 5843 MHz (sintonía fina −2 y 0)
 antes de modificar LUTs o filtros. El valor por defecto sigue en −2 hasta
 obtener una comparación real. Después, si persisten las bandas, contrastar
 el borde de muestreo manteniendo el resto fijo.
+
+## Comparaciones posteriores y referencia C5VRX
+
+Se capturaron tres segundos con LO −2 y tres con LO 0, R6 / ganancia 34,
+128 píxeles y color. LO 0 mostró una imagen más completa y mejores zonas claras,
+pero hubo seis readquisiciones frente a cero en −2. Ninguna tuvo errores CRC.
+Esto permite considerar LO 0 como prueba útil, no como solución de estabilidad.
+
+La comparación posterior de 128 y 256 píxeles quedó confundida por un cambio
+real de señal: el pico inicial comunicado pasó de 110 a 13 y AUTO eligió lsb 5
+frente a 2. El dron o la antena se movieron. **El receptor debe funcionar con
+movimiento**; esos resultados no demuestran que 256 sea inviable por CPU y no
+se usan para afirmar una comparación limpia de nitidez. La ventana se elige al
+arrancar, de modo que sigue pendiente validar su comportamiento cuando cambia
+el nivel durante la recepción. No se ha implementado recuperación automática.
+
+La imagen aportada por el usuario de C5VRX tiene claramente mejor definición y
+color. Su ruta continua por hardware entrega CVBS a un monitor que hace la
+decodificación de vídeo. El visor USB actual usa otra demodulación y envía
+luminancia reducida a bins de 0,2 µs y crominancia segmentada; retocar el RGB en
+el navegador no recupera lo perdido antes. La nitidez de esa foto tampoco mide
+por sí sola nuestra futura velocidad de cuadros o latencia por USB.
+
+Se compiló y ejecutó en la Mini un [banco D32 aislado](../firmware/experiments/bs-bench/README.md).
+Coincidieron los 8119 códigos de seis bits del interior comprobado, con
+alineación cero. Los 100 bloques siguientes de 8192 bytes tardaron 32377 µs:
+unos 25,3 MB/s de entrada en loopback finito, insuficientes para insertar esa
+misma topología en una captura de 40 MB/s. El banco reinicia el estado entre
+bloques y no valida recepción RF, bordes ni continuidad. Es una prueba del
+programa y de su modelo en esta placa, **no una mejora de imagen ya instalada**.
+
+La adaptación exige una ruta continua que conserve estado y una decodificación
+de luminancia/color acorde con esos nuevos datos. Hay que medir la continuidad,
+pérdidas y carga antes de compararla con el dron en movimiento. No deben
+reutilizarse los dos bits superiores de cada byte como nivel de vídeo ni pasar
+códigos CVBS a los consumidores que esperan IQ. Tampoco se presupone que dos
+BitScrambler simultáneos funcionen: el historial de C5VRX documenta conflictos
+en montajes RX/TX. Este ensayo utiliza uno solo.
+
+El banco se instaló únicamente en el slot de aplicación. Se restauró el
+firmware de vídeo anterior y se verificó contra el respaldo. Las capturas de
+cámara y las copias completas de flash permanecen fuera del repositorio.
