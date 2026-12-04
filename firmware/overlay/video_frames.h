@@ -11,6 +11,7 @@ typedef struct {
     uint8_t *data;
     unsigned width, height, segments, standard, field;
     unsigned ny, nc, bytes, sent, complete, dropped;
+    int last_row;
     uint32_t stamp, crc;
     unsigned crc_at;
     bool active, pending, header_sent;
@@ -31,12 +32,18 @@ static int video_picture_row(const vf_t *s, unsigned flags) {
 static void video_picture_line(const vf_t *s, unsigned flags, uint32_t stamp) {
     video_picture_t *f = &video_picture;
     if (!video_frame_mode || !f->data) return;
-    if (f->active && (!(flags & VF_F_VLOCK) || f->field != s->fieldcnt || f->standard != (unsigned)s->std)) video_picture_abort();
     int row = video_picture_row(s, flags);
+    // Missing V-sync must never let a later scan fill holes in an older one,
+    // even if the decoder's 8-bit field counter has not advanced.
+    unsigned max_age16=(s->std==2?18000u:21000u)*16u;
+    if (f->active && (!(flags & VF_F_VLOCK) || f->field != s->fieldcnt ||
+            f->standard != (unsigned)s->std || (uint32_t)(stamp-f->stamp)>max_age16 ||
+            (row>=0 && row<=f->last_row))) video_picture_abort();
+    if(f->active && row>=0)f->last_row=row;
     if (row != 0 || f->pending || f->active) return;
     f->width = s->px; f->height = s->std == 2 ? 120 : 144;
     f->standard = (unsigned)s->std; f->field = s->fieldcnt; f->stamp = stamp;
-    f->ny = f->nc = 0;
+    f->ny = f->nc = 0; f->last_row=0;
     memset(f->y_seen,0,sizeof(f->y_seen)); memset(f->c_seen,0,sizeof(f->c_seen));
     f->active = true;
 }

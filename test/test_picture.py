@@ -43,6 +43,18 @@ int main(void){
  for(unsigned row=0;row<80;row++)line(&s,row,40,0);
  video_picture_abort();for(unsigned row=80;row<240;row++)line(&s,row,40,0);
  assert(!video_picture.pending);
+ // A missing V-sync may leave fieldcnt unchanged. A row wrap must still
+ // discard the incomplete old scan instead of filling its holes later.
+ s.fieldcnt=6;
+ for(unsigned row=0;row<240;row++)line(&s,row,60,row==40);
+ assert(!video_picture.pending);
+ for(unsigned row=0;row<240;row++)line(&s,row,70,0);
+ assert(video_picture.pending);
+ for(unsigned i=0;i<120*(256+32);i++)assert(bytes[i]==70);
+ video_picture.pending=false;s.fieldcnt=7;
+ line(&s,0,80,0);s.lineno=23;
+ video_picture_line(&s,8,100+18001u*16u);
+ assert(!video_picture.active&&!video_picture.pending);
  // PAL, mono, and field counter rollover stay bounded and coherent.
  s.std=1;s.px=128;s.fieldcnt=0;video_picture.segments=0;
  for(unsigned row=0;row<288;row++)line(&s,row,50,0);

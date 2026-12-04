@@ -137,7 +137,9 @@ entrelazado. La reducción limita RAM, tiempo de DSP y ancho de banda USB.
 La imagen contiene Y de todas sus filas y una rejilla U/V de 16 segmentos, medida cada ocho líneas físicas e
 interpolada a media altura dentro de ese mismo campo. No reutiliza luminancia ni
 crominancia de otro campo. Una fila ausente, un salto de captura o datos
-sobrescritos por DMA invalidan el ensamblado. Solo un búfer terminado y estable
+sobrescritos por DMA invalidan el ensamblado. Un retroceso de fila o un plazo
+mayor que un campo también lo abortan aunque falte el pulso de V-sync: otro
+barrido no puede rellenar huecos del anterior. Solo un búfer terminado y estable
 se encola como `VFR`; mientras se transmite no puede modificarse. USB lo envía
 en fragmentos acotados, sin detener la producción de RF. Una cabecera identifica
 el fotograma, dimensiones, estándar, segmentos y CRC de la imagen completa.
