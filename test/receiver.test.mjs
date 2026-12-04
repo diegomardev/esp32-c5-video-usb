@@ -57,3 +57,10 @@ test('new firmware assembles pictures on the ESP; heartbeats cannot erase the la
  at=2000;await r.checkSignal();assert.deepEqual(r.frame.rgba(at),good);assert.equal(r.frame.status(at).locked,false);
  assert.equal(r.frame.lastSeq,null);await r.stop();
 });
+
+test('diagnostics retain firmware identity and the final USB capture result',async()=>{
+ const {t}=mock('C5SDR video-usb-0.3.0'),r=new VideoReceiver({transport:t});await r.identify();await r.start();
+ t.listener({kind:'text',line:'END VFM 2 1 0 0 4 0 0 stop'});
+ const original=t.command;t.command=async c=>({'DSTAT?':'DSTAT test','PSTAT?':'PSTAT test','DCCAL?':'DCCAL test','GAIN?':'GAIN MANUAL 34','PCFG?':'PCFG test'}[c]??original(c));
+ const report=await r.diagnostics();assert.match(report,/FIRMWARE C5SDR video-usb-0.3.0/);assert.match(report,/USB END VFM 2 1 0 0 4 0 0 stop/);
+});

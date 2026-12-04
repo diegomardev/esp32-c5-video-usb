@@ -65,7 +65,7 @@ recepción de vídeo. Tras una prueba temporal, restaurar la aplicación del
 respaldo y comprobar que NVS, eventos y registro conservan sus bytes.
 
 La primera recepción real NTSC y la imagen en Chrome ya están comprobadas;
-ver `docs/VALIDATION.md`. Aún no se ofrece un instalador web.
+ver `docs/VALIDATION.md`. La web incluye ahora **Instalar firmware de vídeo**, con estos binarios y verificación de lectura.
 
 Enciende el VTX antes de pulsar **Iniciar vídeo** para que se ajuste la ventana
 de nivel del PARLIO con señal presente. Si se encendió después, pulsa
@@ -141,3 +141,15 @@ ensamblar imágenes completas reducidas en el ESP32. `PVFRAME 0` conserva VFL/VF
 `PVFRAME?` muestra completos/descartados y el progreso del último ensamblado.
 La copia principal del evento y el resto de particiones siguen fuera del slot
 de aplicación; no se inicializa ni borra NVS. Ver [COLOR.md](COLOR.md).
+
+## Instalador web (visor 0.5.0)
+
+Sirve el firmware independiente 0.3.0 desde `web/firmware/`. Solo escribe
+bootloader (0x2000), tabla compatible (0x8000) y aplicación (0x10000), con
+`eraseAll: false`. Rechaza chips distintos, flash distinta de 4 MB, dispositivos
+con seguridad activa y regiones persistentes ocupadas por mapas desconocidos.
+El proyecto incluye el código del instalador, sus pruebas, esptool-js y licencias.
+La tabla binaria coincide con la del laptimer; nunca se usa una imagen fusionada.
+El firmware no modifica NVS ni eventos. Para recuperar el cronometraje, instala
+el firmware unificado desde la web de Laptimer; ambas webs requieren uso exclusivo
+del puerto. Se ofrece descarga de un respaldo completo antes de grabar.

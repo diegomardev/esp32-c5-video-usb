@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {prepareFirmware,prepareBoard,installFirmware,readRegion,validateManifest,hasLaptimerJournal,hasEventStore,sha256,FLASH_BYTES} from '../web/src/flasher-core.mjs';
+const base=new URL('../web/firmware/',import.meta.url),fetcher=async url=>new Response(await readFile(url));
+const firmware=await prepareFirmware(fetcher,base);
+const table=firmware.files.find(f=>f.offset===0x8000).data;
+function board({name='ESP32-C5',size='4MB',secure=false,existingTable=table}={}){
+ const writes=[],reads=[];const memory=new Uint8Array(FLASH_BYTES).fill(255);memory.set(existingTable,0x8000);memory.fill(0x6a,0x9000,0x10000);
+ if(hasLaptimerJournal(existingTable))memory.fill(0x7b,0x200000);if(hasEventStore(existingTable))memory.fill(0x4c,0x110000,0x200000);
+ const loader={chip:{CHIP_NAME:name,async getChipDescription(){return name+' rev.1.2';}},async detectChip(){},async getSecurityInfo(){return {parsedFlags:{SECURE_BOOT_EN:secure},flashCryptCnt:0};},async runStub(){},async detectFlashSize(){return size;},async readFlash(at,len){reads.push([at,len]);return memory.slice(at,at+len);},async writeFlash(options){writes.push(options);for(const file of options.fileArray)memory.set(file.data,file.address);options.reportProgress(2,1,1);}};
+ return {loader,memory,writes,reads};
+}
+test('included firmware loads locally and its hashes and partition boundaries match the tested images',()=>{
+ assert.equal(firmware.files.length,3);assert.ok(hasLaptimerJournal(table));assert.ok(hasEventStore(table));assert.equal(firmware.manifest.version,'video-usb-0.3.0');
+ for(const part of firmware.manifest.parts){assert.ok(part.offset+part.size<=0x200000);assert.equal(part.sha256.length,64);}
+ assert.throws(()=>validateManifest({...firmware.manifest,chip:'ESP32-C3'}));
+ assert.throws(()=>validateManifest({...firmware.manifest,parts:firmware.manifest.parts.map((p,i)=>i===1?{...p,offset:0x9000}:p)}));
+ assert.throws(()=>validateManifest({...firmware.manifest,parts:firmware.manifest.parts.map((p,i)=>i===0?{...p,path:'https://example.com/image.bin'}:p)}));
+});
+test('corrupt downloads fail before any board operation',async()=>{
+ await assert.rejects(prepareFirmware(async url=>url.pathname.endsWith('.json')?fetcher(url):new Response(new Uint8Array([0])),base),/verificación/);
+});
+test('installation writes separate images and verifies readback, preserving NVS and the lap journal',async()=>{
+ const b=board();await prepareBoard(b.loader);await installFirmware(b.loader,firmware);
+ assert.equal(b.writes.length,1);assert.equal(b.writes[0].eraseAll,false);assert.equal(b.writes[0].flashMode,'keep');assert.deepEqual(b.writes[0].fileArray.map(f=>f.address),[0x2000,0x8000,0x10000]);
+ assert.ok(b.memory.subarray(0x9000,0x10000).every(v=>v===0x6a));assert.ok(b.memory.subarray(0x200000).every(v=>v===0x7b));
+ assert.ok(b.memory.subarray(0x110000,0x200000).every(v=>v===0x4c));
+ for(const file of firmware.files)assert.equal(await sha256(b.memory.subarray(file.offset,file.offset+file.size)),file.sha256);
+});
+test('other chips, flash sizes and protected devices are rejected before writes',async()=>{
+ for(const options of [{name:'ESP32-C3'},{size:'8MB'},{secure:true}]){const b=board(options);await assert.rejects(prepareBoard(b.loader));assert.equal(b.writes.length,0);}
+});
+test('first installation requires an empty journal area and never erases foreign data',async()=>{
+ const b=board({existingTable:new Uint8Array(3072).fill(255)});await prepareBoard(b.loader);
+ b.memory[0x200000]=1;await assert.rejects(prepareBoard(b.loader),/otro firmware/);assert.equal(b.memory[0x200000],1);assert.equal(b.writes.length,0);
+});
+test('failed verification is reported instead of declaring installation successful',async()=>{
+ const b=board();b.loader.writeFlash=async()=>{};await assert.rejects(installFirmware(b.loader,firmware),/verificación de la placa/);
+});
+test('backup reads the whole device in bounded chunks and rejects truncated reads',async()=>{
+ const b=board(),copy=await readRegion(b.loader,0,FLASH_BYTES);assert.deepEqual(copy,b.memory);assert.ok(b.reads.every(([,len])=>len<=65536));await assert.rejects(readRegion({readFlash:async()=>new Uint8Array(0)},0,1),/incompleta/);
+});
+
+test('migration refuses occupied event area before writing the new partition table',async()=>{const b=board({existingTable:new Uint8Array(3072).fill(255)});b.memory[0x110000]=7;await assert.rejects(prepareBoard(b.loader),/zona de eventos/);assert.equal(b.writes.length,0);assert.equal(b.memory[0x110000],7);});
+
+test('installer contains the pinned independent video image rather than the unified application',async()=>{
+ const part=firmware.files.find(file=>file.offset===0x10000),app=Buffer.from(part.data);
+ assert.equal(part.size,909200);
+ assert.equal(await sha256(part.data),'8b5c1c68eb91307b5740448ae64e0a06d86d0b0fa7b086feb03a3217311a72ac');
+ for(const marker of ['video-usb-0.3.0','VFRAMES','VBSD32'])assert.notEqual(app.indexOf(Buffer.from(marker)),-1,marker);
+ assert.equal(app.indexOf(Buffer.from('OK VRX ENTER')),-1);
+});
+test('installer reset leaves the flasher and always releases the serial port',async()=>{
+ const {releaseFlasherTransport}=await import('../web/src/flasher-core.mjs');const events=[];
+ await releaseFlasherTransport({async setDTR(v){events.push(['dtr',v]);},async setRTS(v){events.push(['rts',v]);},async disconnect(){events.push(['close']);}},async ms=>events.push(['wait',ms]));
+ assert.deepEqual(events,[['dtr',false],['rts',true],['wait',120],['rts',false],['wait',250],['close']]);
+ let closed=false;await assert.rejects(releaseFlasherTransport({async setDTR(){throw Error('USB unplugged');},async disconnect(){closed=true;}}),/USB unplugged/);assert.ok(closed);
+});
+
+test('Pages build includes the verified firmware assets and both installer module imports',async t=>{
+ const {buildWeb}=await import('../scripts/build-web.mjs');
+ const {mkdtemp,rm}=await import('node:fs/promises');const {tmpdir}=await import('node:os');const {join}=await import('node:path');const {fileURLToPath}=await import('node:url');
+ const output=await mkdtemp(join(tmpdir(),'video-pages-'));t.after(()=>rm(output,{recursive:true,force:true}));
+ buildWeb(fileURLToPath(new URL('../web/',import.meta.url)),output);
+ const assets=JSON.parse(await readFile(join(output,'asset-manifest.json'),'utf8'));
+ const view=await readFile(join(output,assets['src/flasher-view.mjs']),'utf8');
+ assert.ok(view.includes(assets['src/flasher-core.mjs'].split('/').at(-1)));
+ assert.ok(view.includes(assets['src/esptool-v0.7.1.mjs'].split('/').at(-1)));
+ const built=JSON.parse(await readFile(join(output,'firmware/firmware-manifest.json'),'utf8'));
+ assert.equal(built.version,'video-usb-0.3.0');
+ for(const part of built.parts)assert.equal(await sha256(await readFile(join(output,'firmware',part.path))),part.sha256);
+});

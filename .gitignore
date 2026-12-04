@@ -10,3 +10,6 @@ __pycache__/
 *.pyc
 firmware/experiments/bs-bench/sdkconfig
 firmware/experiments/bs-bench/sdkconfig.old
+
+# Reviewed, distributable application images; no full-device backups.
+!web/firmware/*.bin

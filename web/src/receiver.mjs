@@ -15,7 +15,7 @@ export class VideoReceiver{
   }else if(m.kind==='color'&&this.state==='receiving')this.frame.ingestColor(m,this.now());
   else if(m.kind==='error'){this.errors++;this.checkSignal();}
   else if(m.kind==='fault'||m.kind==='closed'){this.streaming=false;this.generation++;this.identified=false;this.release?.();this.release=null;this.change('disconnected',m.error??null);}
-  else if(m.kind==='text'&&m.line.startsWith('END VFM ')){this.streaming=false;if(this.state==='receiving'){this.release?.();this.release=null;this.change('ready');}}
+  else if(m.kind==='text'&&m.line.startsWith('END VFM ')){this.lastEnd=m.line;this.streaming=false;if(this.state==='receiving'){this.release?.();this.release=null;this.change('ready');}}
  }
  async configureStream(options,generation){
   this.framed=this.capabilities.has('VFRAMES');
@@ -48,9 +48,10 @@ export class VideoReceiver{
   this.operation.catch(()=>{});return this.operation;
  }
  async identify(){
+  this.lastEnd=null;
   let info;const deadline=performance.now()+8000;for(;;){try{info=await this.transport.command('INFO',l=>l.startsWith('C5SDR ')||l.startsWith('INFO '),500,{allowTimeout:true});break;}catch(error){if(!this.transport.connected||performance.now()>=deadline||!error.message.startsWith('USB response timeout:'))throw error;}}
   if(!info.startsWith('C5SDR '))throw Error('Firmware Laptimer: requiere firmware experimental de vídeo; no se ha cambiado la configuración.');
-  const caps=await this.transport.command('CAPS',l=>l.startsWith('CAPS ')),tokens=new Set(caps.split(/\s+/).slice(1));
+  this.info=info;const caps=await this.transport.command('CAPS',l=>l.startsWith('CAPS ')),tokens=new Set(caps.split(/\s+/).slice(1));
   if(!tokens.has('DEMODFM')||!tokens.has('PARLIO'))throw Error('Firmware sin DEMODFM/PARLIO');this.capabilities=tokens;this.identified=true;this.change('ready');return {info,caps:[...tokens]};
  }
  async start(value){
@@ -77,6 +78,8 @@ export class VideoReceiver{
    }
    if(this.capabilities.has('VBSD32')){if(generation!==this.generation||this.state!=='ready')throw Error('Video state changed during diagnostics');report.push(await this.transport.command('PVBS?',line=>line.startsWith('PVBS '),4000));}
    if(this.capabilities.has('VFRAMES'))report.push(await this.transport.command('PVFRAME?',line=>line.startsWith('PVFRAME '),4000));
+   if(this.lastEnd)report.unshift('USB '+this.lastEnd);
+   if(this.info)report.unshift('FIRMWARE '+this.info);
    if(this.recoveries)report.unshift(`WEB auto_reacquisitions ${this.recoveries}`);
    return report.join('\n');
   }finally{release();}

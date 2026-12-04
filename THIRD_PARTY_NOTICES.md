@@ -47,3 +47,17 @@ GPL-3.0-or-later y autoría. `test/fixtures/slice_reference.h` conserva el cuerp
 anterior, con nombre distinto, como oráculo independiente de la optimización.
 Las modificaciones añaden una ruta exacta por puntero y fuerzan su ubicación
 en IRAM; no se atribuye la función original a este proyecto.
+
+## Instalador USB (visor 0.5.0)
+
+`web/src/flasher-core.mjs` y `flasher-view.mjs` adaptan el instalador de
+[diegomardev/laptimer-esp32](https://github.com/diegomardev/laptimer-esp32), GPL-3.0-or-later.
+`esptool-v0.7.1.mjs` es el bundle de Espressif esptool-js 0.7.1, Apache-2.0;
+sus dependencias pako/atob-lite conservan sus licencias en
+`web/firmware/FLASHER-LICENSES.txt`. No se descarga software de terceros al instalar.
+
+Los binarios corresponden al proyecto independiente de vídeo 0.3.0, del SDK y
+revisiones ya indicados. El fuente preferido completo se distribuye también en
+`web/firmware/video-source-0.3.0.zip`, con los avisos originales de ESPsoup,
+ESPARGOS, C5VRX por Twotoz y colaboradores, y demás componentes. No incluye
+imágenes del usuario ni respaldos de la placa.

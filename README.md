@@ -10,7 +10,7 @@ con módulos integrados en la pestaña **VRX** del laptimer.
 
 Para usar cronometraje y vídeo en la misma placa, utiliza la pestaña
 [VRX de Laptimer](https://diegomardev.github.io/laptimer-esp32/#vrx) y su
-**firmware único 0.3.5**. Se instala desde **Flashear ESP32** y permite cambiar
+**firmware único 0.3.7**. Se instala desde **Flashear ESP32** y permite cambiar
 entre Laptimer y VRX sin reflashear. El vídeo y el cronometraje son excluyentes.
 La integración se publica compilada y con pruebas automáticas; la comprobación
 física del firmware combinado queda pendiente con la placa desconectada.
@@ -18,7 +18,7 @@ física del firmware combinado queda pendiente con la placa desconectada.
 Este repositorio conserva el banco de pruebas independiente. Su firmware 0.3.0
 es solo de vídeo; para uso conjunto se recomienda el firmware de Laptimer.
 
-## Estado real · visor 0.4.0 / firmware 0.3.0
+## Estado real · visor 0.5.0 / firmware 0.3.0
 
 El firmware nuevo puede ensamblar imágenes reducidas de un solo campo en la
 placa y enviarlas completas por USB. El visor valida cada imagen antes de
@@ -48,7 +48,7 @@ En aquella primera versión había que encender el VTX antes de iniciar la captu
 El visor actual reajusta automáticamente la captura si deja de recibir imágenes válidas.
 La demostración y las pruebas sintéticas **no demuestran recepción física**.
 El código de firmware y su compilación están en `firmware/` y `scripts/`.
-Todavía no se ofrece un instalador web.
+La web incluye **Instalar firmware de vídeo**, con el firmware independiente 0.3.0 y esptool-js 0.7.1.
 La prueba de vídeo usa una aplicación independiente que sustituye temporalmente
 al Laptimer; los datos se conservan y se guarda un respaldo antes de probar.
 
@@ -77,7 +77,7 @@ npm run dev
 ```
 
 La web está en `http://127.0.0.1:5180`. Chrome/Edge permiten Web Serial en HTTPS
-o localhost. El proyecto no necesita paquetes de JavaScript externos. `npm run build`
+o localhost. El instalador incluye una copia local de esptool-js 0.7.1 y sus licencias. `npm run build`
 genera `work/site` con módulos y CSS identificados por su contenido; GitHub
 Pages publica ese resultado para evitar mezclar versiones desde la caché.
 
@@ -131,3 +131,28 @@ cronometraje de varios pilotos. No se da por hecho que funcionen simultáneament
 Este proyecto es independiente y no es una versión oficial de esas iniciativas.
 Licencia GPL-3.0-only; las dependencias conservan sus propios avisos.
 [Procedencia y licencias](THIRD_PARTY_NOTICES.md).
+
+## Instalar el firmware independiente desde la web
+
+1. Cierra la pestaña del laptimer u otros programas que usen el USB y detén el vídeo.
+2. Abre [el visor](https://diegomardev.github.io/esp32-c5-video-usb/) y pulsa **Instalar firmware de vídeo**.
+3. Pulsa **Seleccionar y preparar placa**. Puedes descargar una copia completa de la flash.
+4. Pulsa **Instalar firmware**. Se verifican los hashes descargados y la lectura tras grabar.
+5. Pulsa **Conectar al visor**, comprueba el canal y usa **Iniciar vídeo**.
+
+Es el firmware **solo de vídeo 0.3.0**, aplicación de 909.200 bytes, SHA-256
+`8b5c1c68eb91307b5740448ae64e0a06d86d0b0fa7b086feb03a3217311a72ac`.
+La instalación no borra el chip completo. NVS, PHY, eventos y registro mantienen
+sus regiones; el firmware independiente no inicializa NVS ni guarda calibración
+PHY. El laptimer queda sustituido temporalmente. Para volver, instala el firmware
+unificado desde [Laptimer](https://diegomardev.github.io/laptimer-esp32/).
+
+El [fuente exacto de la aplicación distribuida](web/firmware/video-source-0.3.0.zip)
+incluye el proyecto adaptado, configuración y componentes. SDK fijado:
+ESP-IDF `25fe69f946311abdaf9ad56591f25fedbc20ac98`. Consulta
+[el informe del binario](web/firmware/video-build.json), [licencias del instalador](web/firmware/FLASHER-LICENSES.txt)
+y [procedencia](THIRD_PARTY_NOTICES.md). Las pruebas de instalación son simuladas;
+la calidad RF necesita comparación en placa. No se garantiza imagen perfecta.
+
+El diagnóstico del visor añade `FIRMWARE` y el último `USB END VFM` para distinguir
+un fin de captura de un último intento corto durante la recuperación automática.

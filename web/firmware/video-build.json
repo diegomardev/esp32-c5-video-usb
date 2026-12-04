@@ -1,0 +1,60 @@
+{
+  "version": "video-usb-0.3.0",
+  "upstream": {
+    "repository": "https://github.com/pit711/espsoup-firmware",
+    "commit": "0a7a405b370b349c056184950aa54db4e6e92c04",
+    "branch_at_selection": "espsoup",
+    "version_reported": "0.7.1-dev",
+    "target": "esp32c5",
+    "esp_idf_commit": "25fe69f946311abdaf9ad56591f25fedbc20ac98",
+    "required_capabilities": [
+      "DEMODFM",
+      "PARLIO"
+    ],
+    "hardware_validation_in_this_project": true,
+    "validation_scope": "Mini C5 4MB: boot, USB VFL, 8-second real NTSC reception; Chrome live USB verified; PAL and sustained quality pending"
+  },
+  "app_bytes": 909200,
+  "app_sha256": "8b5c1c68eb91307b5740448ae64e0a06d86d0b0fa7b086feb03a3217311a72ac",
+  "flash_size": 4194304,
+  "app_offset": 65536,
+  "persistent_storage_enabled": false,
+  "partitions": [
+    [
+      "nvs",
+      1,
+      2,
+      36864,
+      24576
+    ],
+    [
+      "phy_init",
+      1,
+      1,
+      61440,
+      4096
+    ],
+    [
+      "factory",
+      0,
+      0,
+      65536,
+      1048576
+    ],
+    [
+      "ltevent",
+      1,
+      65,
+      1114112,
+      983040
+    ],
+    [
+      "ltjournal",
+      1,
+      64,
+      2097152,
+      2097152
+    ]
+  ],
+  "physical_image_validated": false
+}
