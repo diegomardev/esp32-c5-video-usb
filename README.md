@@ -4,7 +4,19 @@
 
 Visor experimental de vídeo analógico PAL/NTSC por USB con un ESP32-C5.
 Proyecto independiente de [Laptimer ESP32](https://github.com/diegomardev/laptimer-esp32),
-con módulos preparados para una integración posterior.
+con módulos integrados en la pestaña **VRX** del laptimer.
+
+## Integración disponible en Laptimer
+
+Para usar cronometraje y vídeo en la misma placa, utiliza la pestaña
+[VRX de Laptimer](https://diegomardev.github.io/laptimer-esp32/#vrx) y su
+**firmware único 0.3.5**. Se instala desde **Flashear ESP32** y permite cambiar
+entre Laptimer y VRX sin reflashear. El vídeo y el cronometraje son excluyentes.
+La integración se publica compilada y con pruebas automáticas; la comprobación
+física del firmware combinado queda pendiente con la placa desconectada.
+
+Este repositorio conserva el banco de pruebas independiente. Su firmware 0.3.0
+es solo de vídeo; para uso conjunto se recomienda el firmware de Laptimer.
 
 ## Estado real · visor 0.4.0 / firmware 0.3.0
 
