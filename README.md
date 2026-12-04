@@ -6,7 +6,7 @@ Visor experimental de vídeo analógico PAL/NTSC por USB con un ESP32-C5.
 Proyecto independiente de [Laptimer ESP32](https://github.com/diegomardev/laptimer-esp32),
 con módulos preparados para una integración posterior.
 
-## Estado real · v0.1.0
+## Estado real · v0.1.1
 
 - Web funcional en español/inglés y tema claro/oscuro.
 - Parser del protocolo VFL de ESPsoup con CRC32 y límites de memoria.
@@ -16,11 +16,15 @@ con módulos preparados para una integración posterior.
 - Pruebas automáticas de datos fragmentados, corrupción, sincronismo,
   desconexión USB, cancelación y bloqueo del vídeo mientras hay cronometraje.
 
-**Pendiente:** preparar y comprobar un firmware de vídeo para nuestra Mini
-ESP32-C5 de 4 MB sin PSRAM, y validar la imagen con el dron real.
+**Primera recepción real conseguida:** firmware `video-usb-0.1.1` compilado e
+instalado en la Mini C5 (4 MB, sin PSRAM). Prueba de 8 segundos en R6: señal
+NTSC, 9402 paquetes sin errores CRC e imagen reconocible en blanco y negro.
+Todavía hay bandas/distorsión y falta validar el uso sostenido del visor en Chrome.
 La demostración y las pruebas sintéticas **no demuestran recepción física**.
-No se incluye un binario de vídeo ni un instalador hasta comprobarlo.
-Esta primera versión no modifica ni sustituye el firmware Laptimer 0.3.4.
+El código de firmware y su compilación están en `firmware/` y `scripts/`.
+Todavía no se ofrece un instalador web.
+La prueba de vídeo usa una aplicación independiente que sustituye temporalmente
+al Laptimer; los datos se conservan y se guarda un respaldo antes de probar.
 
 ## Probar la web
 

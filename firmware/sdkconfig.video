@@ -1,0 +1,10 @@
+# Loaded after the pinned upstream C5 defaults in the staged project.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+# Keep native USB; leave the optional UART GPIOs untouched.
+# CONFIG_ESP_SDR_UART_ENABLED is not set
+# Experimental receiver is volatile. Never initialise or erase Laptimer NVS.
+# CONFIG_ESP_WIFI_NVS_ENABLED is not set
+# CONFIG_ESP_PHY_CALIBRATION_AND_DATA_STORAGE is not set
+# CONFIG_ESP_PHY_INIT_DATA_IN_PARTITION is not set

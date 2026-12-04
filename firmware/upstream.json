@@ -5,6 +5,10 @@
   "version_reported": "0.7.1-dev",
   "target": "esp32c5",
   "esp_idf_commit": "25fe69f946311abdaf9ad56591f25fedbc20ac98",
-  "required_capabilities": ["DEMODFM", "PARLIO"],
-  "hardware_validation_in_this_project": false
+  "required_capabilities": [
+    "DEMODFM",
+    "PARLIO"
+  ],
+  "hardware_validation_in_this_project": true,
+  "validation_scope": "Mini C5 4MB: boot, USB VFL, 8-second real NTSC reception; browser live USB and PAL pending"
 }

@@ -4,41 +4,66 @@ La base de investigación es ESPsoup, fijada en `firmware/upstream.json` y en
 el submódulo `firmware/upstream`. El visor usa VFM monocromo y PARLIO; no usa
 la salida AV ni necesita el DAC de resistencias de C5VRX.
 
-## Estado
+## Adaptación de este proyecto
 
-Aún no se incluye un firmware propio probado ni un botón de flasheo. La prueba
-real con nuestra Mini C5 (4 MB, sin PSRAM) sigue pendiente. Los binarios del
-Laptimer no generan el flujo VFL y el visor rechaza su identificación.
+La versión `video-usb-0.1.1` se construye a partir del submódulo fijado, sin
+modificarlo. `scripts/prepare-firmware.py` genera el proyecto temporal en
+`work/firmware-project`, aplica el cambio de arranque y deja un diff junto
+al código generado.
 
-Para leer todo el código fijado:
+- ESP32-C5 con flash de 4 MB, sin PSRAM; USB Serial/JTAG nativo.
+- UART opcional desactivado para dejar libres sus GPIO.
+- Misma tabla de particiones del Laptimer: aplicación de 1 MiB, eventos en
+  `0x110000` y registro en `0x200000`.
+- Sin inicializar ni borrar NVS. Wi-Fi usa `nvs_enable=0` y la calibración PHY
+  se realiza en RAM al arrancar, con su persistencia desactivada.
+- El visor envía sintonía, ganancia y VFM; esos ajustes son volátiles.
+
+Esto sigue siendo un firmware experimental independiente: mientras se usa
+vídeo, la placa no ejecuta el cronometraje del Laptimer.
+
+## Compilar de forma reproducible
+
+En un directorio dedicado al SDK (distinto del del Laptimer):
+
+```sh
+git clone https://github.com/espressif/esp-idf.git esp-idf-video
+cd esp-idf-video
+git checkout 25fe69f946311abdaf9ad56591f25fedbc20ac98
+git submodule update --init --recursive
+export IDF_TOOLS_PATH="$PWD/../idf-video-tools"
+./install.sh esp32c5
+. ./export.sh
+```
+
+En este repositorio:
 
 ```sh
 git submodule update --init --recursive
+bash scripts/build-firmware.sh
 ```
 
-ESPsoup fija ESP-IDF `25fe69f946311abdaf9ad56591f25fedbc20ac98` para el C5.
+El script exige el SDK fijado, compila y comprueba la tabla **binaria**, el
+límite de 1 MiB y las opciones de persistencia del `sdkconfig` resultante.
+El resumen con tamaño y SHA256 queda en `build/video-build.json` dentro del
+proyecto temporal. No descarga dependencias ni flashea automáticamente.
+
 El Laptimer usa otro SDK fijado (5.5.5) con un ABI privado de radio comprobado.
-No debe actualizarse ese SDK como parte de preparar este proyecto.
+No se actualiza ese entorno para compilar vídeo.
 
-## Prueba física prevista
+## Prueba física
 
-1. Mantener el proyecto y entorno de compilación de vídeo separados.
-2. Guardar una copia completa de los 4 MB de la placa y verificar su lectura.
-3. Adaptar y comprobar el mapa de flash antes de producir un binario.
-   La partición `factory` de 4M del upstream **no cabe** en nuestra placa de
-   4 MB además de las otras particiones y solaparía datos del Laptimer.
-4. Para la prueba temporal, usar `firmware/partitions-4mb-reference.csv` como
-   referencia de las zonas que se conservan. Es necesario verificar que la
-   aplicación de vídeo cabe en su partición de 1 MiB. No es un binario validado.
-5. Revisar también el arranque NVS: el upstream puede borrar NVS al encontrar
-   versiones incompatibles o falta de páginas. Esa ruta debe eliminarse o
-   quedar cubierta por una restauración íntegra antes de usar datos reales.
-6. Probar INFO/CAPS, sintonía y VFM; comprobar sincronismo, imagen, pérdidas
-   de USB y estabilidad antes de considerar la integración.
-7. Restaurar el Laptimer y comprobar eventos, calibración y registro.
+Antes de escribir en una placa con eventos, guardar sus 4 MB completos con
+esptool y comprobar el tamaño y SHA256 de esa copia. El binario de vídeo
+ocupa únicamente el slot de aplicación `0x10000..0x10ffff`; no usar
+`erase-flash`, imágenes fusionadas ni la tabla original de 4M del upstream.
 
-No se publica una instrucción de flasheo directo sobre una placa con eventos
-mientras estos pasos no estén verificados. El visor no escribe en flash.
+Comprobar INFO/CAPS, sintonía, VFM, CRC, sincronismos horizontal/vertical e
+imagen reconocible. Una respuesta USB o ruido en pantalla no demuestra
+recepción de vídeo. Tras una prueba temporal, restaurar la aplicación del
+respaldo y comprobar que NVS, eventos y registro conservan sus bytes.
+
+No se ofrece aún un instalador web: falta validar la recepción real.
 
 ## Parámetros de la primera prueba
 

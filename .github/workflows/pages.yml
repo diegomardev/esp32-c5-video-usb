@@ -20,6 +20,7 @@ jobs:
           package-manager-cache: false
       - run: npm test
       - run: npm run check
+      - run: python3 -m unittest discover -s test -p 'test_*.py'
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: test
