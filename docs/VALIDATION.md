@@ -54,12 +54,25 @@ se capturaron 8 segundos. El dron no permanece encendido para analizar datos.
   a 30 fps. Se observan bandas y distorsión en la imagen reconocible.
 - Captura realizada por una herramienta de diagnóstico USB y reconstruida
   mediante los módulos `protocol.mjs` y `frame.mjs` del visor. La conexión
-  Web Serial de Chrome aún requiere verificación manual del selector USB.
+  Web Serial de Chrome se comprobó después en una segunda prueba corta.
 - La captura contiene una escena privada: no se incluye en el repositorio.
+
+### Visor publicado en Chrome
+
+Segunda prueba corta con R6: Web Serial conecta e identifica la placa; el
+canvas muestra la cámara real NTSC a 128 × 480, sincronismo estable, cobertura
+del 100 %, 26182 líneas activas recibidas y CRC sin errores. Parada confirmada
+desde la web; la placa queda conectada y lista para otra prueba.
+
+Al iniciar VFM sin señal y encender después el VTX, solo aparecieron 54 líneas
+y no recuperó sincronismo estable. Reiniciar VFM con el VTX ya encendido lo
+recuperó. La selección de la ventana de bits/nivel del PARLIO se realiza al
+arranque: la recuperación automática tras un cambio grande de nivel queda
+pendiente. Para esta versión, encender el VTX antes de pulsar Iniciar vídeo.
 
 ## Aún pendiente
 - Recepción real en PAL; la primera prueba NTSC ya produjo imagen reconocible.
-- Calidad visual, pérdida de sincronismo, retraso y duración sostenida.
+- Mejorar bandas/distorsión, recuperación de sincronismo, retraso y duración sostenida.
 - Cambio vídeo/cronometraje en un firmware combinado.
 
 La prueba física de la recepción RF y del cronometraje del otro proyecto no

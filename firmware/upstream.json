@@ -10,5 +10,5 @@
     "PARLIO"
   ],
   "hardware_validation_in_this_project": true,
-  "validation_scope": "Mini C5 4MB: boot, USB VFL, 8-second real NTSC reception; browser live USB and PAL pending"
+  "validation_scope": "Mini C5 4MB: boot, USB VFL, 8-second real NTSC reception; Chrome live USB verified; PAL and sustained quality pending"
 }

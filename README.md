@@ -19,7 +19,10 @@ con módulos preparados para una integración posterior.
 **Primera recepción real conseguida:** firmware `video-usb-0.1.1` compilado e
 instalado en la Mini C5 (4 MB, sin PSRAM). Prueba de 8 segundos en R6: señal
 NTSC, 9402 paquetes sin errores CRC e imagen reconocible en blanco y negro.
-Todavía hay bandas/distorsión y falta validar el uso sostenido del visor en Chrome.
+También se ha comprobado la imagen en directo en Chrome por Web Serial.
+Todavía hay bandas/distorsión y falta validar el uso sostenido.
+En esta versión, enciende el VTX antes de pulsar **Iniciar vídeo**; si se encendió
+después, pulsa **Detener** y vuelve a iniciar para reajustar la captura.
 La demostración y las pruebas sintéticas **no demuestran recepción física**.
 El código de firmware y su compilación están en `firmware/` y `scripts/`.
 Todavía no se ofrece un instalador web.

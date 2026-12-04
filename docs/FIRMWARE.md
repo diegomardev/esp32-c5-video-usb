@@ -63,7 +63,12 @@ imagen reconocible. Una respuesta USB o ruido en pantalla no demuestra
 recepción de vídeo. Tras una prueba temporal, restaurar la aplicación del
 respaldo y comprobar que NVS, eventos y registro conservan sus bytes.
 
-No se ofrece aún un instalador web: falta validar la recepción real.
+La primera recepción real NTSC y la imagen en Chrome ya están comprobadas;
+ver `docs/VALIDATION.md`. Aún no se ofrece un instalador web.
+
+Enciende el VTX antes de pulsar **Iniciar vídeo** para que se ajuste la ventana
+de nivel del PARLIO con señal presente. Si se encendió después, pulsa
+**Detener** y vuelve a iniciar. Falta automatizar esa recuperación de nivel.
 
 ## Parámetros de la primera prueba
 
