@@ -2,6 +2,7 @@
 import {WebSerialTransport} from './transport.mjs';
 import {selectEspPort} from './usb-port.mjs';
 import {VideoReceiver} from './receiver.mjs';
+import {readVideoPreferences,saveVideoPreferences} from './video-preferences.mjs';
 import {VideoFrame} from './frame.mjs';
 import {CanvasVideoView} from './renderer.mjs';
 import {demoPackets,demoColorPackets} from './demo.mjs';
@@ -25,12 +26,17 @@ function renderState(){
 const bands=[['R',[5658,5695,5732,5769,5806,5843,5880,5917]],['A',[5865,5845,5825,5805,5785,5765,5745,5725]],['B',[5733,5752,5771,5790,5809,5828,5847,5866]],['E',[5705,5685,5665,5645,5885,5905,5925,5945]],['F',[5740,5760,5780,5800,5820,5840,5860,5880]],['L',[5362,5399,5436,5473,5510,5547,5584,5621]]];
 $('#channel').innerHTML=bands.map(([band,fs])=>`<optgroup label="${band}">${fs.map((f,i)=>`<option value="${band}${i+1}" data-frequency="${f}" ${band==='R'&&i===5?'selected':''}>${band}${i+1} · ${f} MHz</option>`).join('')}</optgroup>`).join('')+'<option value="manual">Manual</option>';
 $('#channel').addEventListener('change',()=>{const f=$('#channel').selectedOptions[0].dataset.frequency;if(f)$('#frequency').value=f;});$('#frequency').addEventListener('input',()=>$('#channel').value='manual');
+const storedOptions=readVideoPreferences(localStorage);
+function currentVideoOptions(){return {frequency:Number($('#frequency').value),gain:Number($('#gain').value),pixels:Number($('#pixels').value),standard:Number($('#standard').value),color:$('#color-mode').value==='color',loOffset:Number($('#lo-offset').value),capture:$('#capture-mode').value};}
+for(const [field,value] of Object.entries({frequency:storedOptions.frequency,gain:storedOptions.gain,pixels:storedOptions.pixels,standard:storedOptions.standard,'color-mode':storedOptions.color?'color':'mono','lo-offset':storedOptions.loOffset,'capture-mode':storedOptions.capture}))$('#'+field).value=String(value);
+const matchingChannel=[...$('#channel').options].find(o=>Number(o.dataset.frequency)===storedOptions.frequency);$('#channel').value=matchingChannel?.value??'manual';
+for(const field of ['channel','frequency','gain','standard','pixels','color-mode','lo-offset','capture-mode'])$('#'+field).addEventListener('change',()=>{try{saveVideoPreferences(localStorage,currentVideoOptions());}catch{/* incomplete input stays unsaved */}});
 $('#language').addEventListener('click',()=>{language=language==='es'?'en':'es';localStorage.setItem('video-language',language);preferences();});$('#theme').addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';localStorage.setItem('video-theme',theme);preferences();});
 $('#connect').addEventListener('click',async()=>{if(busy)return;if(demo){demo=false;demoFrame=null;renderer.clear();}busy=true;error='';renderState();try{
  if(transport.connected){await receiver.stop();await transport.close();}
  else{if(!navigator.serial)throw Error(t('Usa Chrome o Edge en HTTPS o localhost.','Use Chrome or Edge on HTTPS or localhost.'));const port=await selectEspPort(navigator.serial);await transport.open(port);await receiver.identify();}
  }catch(e){error=e.message;await transport.close();}finally{busy=false;renderState();}});
-$('#start').addEventListener('click',async()=>{error='';$('#diagnostics-output').textContent='';try{await receiver.start({frequency:Number($('#frequency').value),gain:Number($('#gain').value),pixels:Number($('#pixels').value),standard:Number($('#standard').value),color:$('#color-mode').value==='color',loOffset:Number($('#lo-offset').value),capture:$('#capture-mode').value});}catch(e){error=e.message;}renderState();});
+$('#start').addEventListener('click',async()=>{error='';$('#diagnostics-output').textContent='';try{const options=currentVideoOptions();saveVideoPreferences(localStorage,options);await receiver.start(options);}catch(e){error=e.message;}renderState();});
 async function readDiagnostics(){busy=true;renderState();try{$('#diagnostics-output').textContent=await receiver.diagnostics();}catch(e){error=e.message;}finally{busy=false;renderState();}}
 $('#read-diagnostics').addEventListener('click',readDiagnostics);
 $('#stop').addEventListener('click',async()=>{try{await receiver.stop();await readDiagnostics();}catch(e){error=e.message;}renderState();});
@@ -40,7 +46,8 @@ function paint(at){requestAnimationFrame(paint);if(document.hidden)return;
  if(at-lastPaint<40)return;lastPaint=at;const frame=demo?demoFrame:receiver.frame,state=frame.status(at),active=demo||receiver.state==='receiving';
  frame.saturation=Number($('#saturation').value);frame.deinterlace=$('#deinterlace').checked;frame.coherent=$('#motion-mode').checked;if(active)renderer.draw(frame,at);else renderer.clear();
  $('#format').textContent=active?`${state.standard} · ${state.width} × ${state.height} · ${state.color?(state.colorCoverage>0?t('Color','Colour'):t('Buscando color','Searching for colour')):'B/N'}`:'PAL / NTSC · Color';$('#sync').textContent=active?(state.locked?t('Estable','Locked'):t('Buscando','Searching')):'—';$('#coverage').textContent=active?Math.round(state.coverage*100)+'%':'0%';$('#lines').textContent=active?state.lines.toLocaleString(language):'0';$('#color-coverage').textContent=active?Math.round(state.colorCoverage*100)+'%':'0%';$('#errors').textContent=String(transport.parser?.stats.crcErrors??0);
- $('#overlay').hidden=active&&state.locked&&state.coverage>0;
- $('#overlay-title').textContent=receiver.state==='receiving'?t('Buscando sincronismo','Searching for sync'):t('Esperando imagen','Waiting for picture');$('#overlay-note').textContent=receiver.state==='receiving'?t('No se muestra imagen sin líneas verificadas y sincronismo vertical.','No picture is shown without verified lines and vertical sync.'):t('Conecta un C5 con firmware compatible o abre la demostración.','Connect a C5 with compatible firmware or open the demo.');
+ // Sync is reported below the picture. Never dim or cover an active stream.
+ $('#overlay').hidden=active;
+ $('#overlay-title').textContent=t('Esperando imagen','Waiting for picture');$('#overlay-note').textContent=t('Conecta un C5 con firmware compatible o abre la demostración.','Connect a C5 with compatible firmware or open the demo.');
 }
 preferences();requestAnimationFrame(paint);

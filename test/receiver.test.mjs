@@ -11,7 +11,7 @@ test('checks firmware capabilities before changing the radio',async()=>{
  const {t}=mock();t.command=async c=>c==='INFO'?'C5SDR 6 burst 16380':'CAPS SPEC';await assert.rejects(new VideoReceiver({transport:t}).identify(),/DEMODFM/);
 });
 test('reserves the radio, configures one channel without saving, and releases on stop',async()=>{
- const {t,sent}=mock();let reserved=0,released=0;const r=new VideoReceiver({transport:t,acquire:async()=>{reserved++;return ()=>released++;}});await r.identify();await r.start();assert.equal(r.state,'receiving');assert.equal(reserved,1);assert.ok(sent.includes('FREQ 5841'));assert.ok(sent.includes('GAIN MANUAL 34'));assert.ok(sent.includes('VFMSRC 1'));assert.ok(!sent.some(c=>/SAVE|FLASH|STORE|CFG/.test(c)));await r.stop();assert.equal(r.state,'ready');assert.equal(released,1);assert.equal(sent.at(-1),'STOP');
+ const {t,sent}=mock();let reserved=0,released=0;const r=new VideoReceiver({transport:t,acquire:async()=>{reserved++;return ()=>released++;}});await r.identify();await r.start();assert.equal(r.state,'receiving');assert.equal(reserved,1);assert.ok(sent.includes('FREQ 5843'));assert.ok(sent.includes('GAIN MANUAL 34'));assert.ok(sent.includes('VFMSRC 1'));assert.ok(!sent.some(c=>/SAVE|FLASH|STORE|CFG/.test(c)));await r.stop();assert.equal(r.state,'ready');assert.equal(released,1);assert.equal(sent.at(-1),'STOP');
 });
 test('timing guard blocks video before acquiring or changing anything',async()=>{
  const {t,sent}=mock();const r=new VideoReceiver({transport:t,canStart:()=>false,acquire:async()=>{throw Error('must not acquire');}});await r.identify();await assert.rejects(r.start(),/timing/);assert.deepEqual(sent,['INFO','CAPS']);
@@ -27,10 +27,10 @@ test('settings are bounded and invalid inputs produce no USB commands',()=>{
 });
 
 test('requests colour and twice the old USB budget by default, with no save commands',async()=>{
- const {t,sent}=mock(),r=new VideoReceiver({transport:t});await r.identify();await r.start();assert.ok(sent.includes('VFM 2 2 128 0 0 1 800 16 0 2'));assert.equal(r.frame.colorEnabled,true);
+ const {t,sent}=mock(),r=new VideoReceiver({transport:t});await r.identify();await r.start();assert.ok(sent.includes('VFM 2 2 256 0 0 1 800 16 0 2'));assert.equal(r.frame.colorEnabled,true);
 });
 test('refuses colour before retuning when the firmware lacks VFMCOLOR; mono remains available',async()=>{
- const {t,sent}=mock(),original=t.command;t.command=c=>c==='CAPS'?Promise.resolve('CAPS DEMODFM PARLIO'):original(c);const r=new VideoReceiver({transport:t});await r.identify();await assert.rejects(r.start(),/VFMCOLOR/);assert.deepEqual(sent,['INFO']);await r.start({color:false});assert.ok(sent.includes('VFM 2 2 128 0 0 1 800'));assert.equal(r.frame.colorEnabled,false);
+ const {t,sent}=mock(),original=t.command;t.command=c=>c==='CAPS'?Promise.resolve('CAPS DEMODFM PARLIO'):original(c);const r=new VideoReceiver({transport:t});await r.identify();await assert.rejects(r.start(),/VFMCOLOR/);assert.deepEqual(sent,['INFO']);await r.start({color:false});assert.ok(sent.includes('VFM 2 2 256 0 0 1 800'));assert.equal(r.frame.colorEnabled,false);
 });
 
 test('reads capture/sync/DC diagnostics only after stopping and never changes radio settings',async()=>{
@@ -42,5 +42,5 @@ test('D32 mode is refused before retuning on old firmware',async()=>{
  const {t,sent}=mock(),r=new VideoReceiver({transport:t});await r.identify();const before=[...sent];await assert.rejects(r.start({capture:'d32'}),/D32/);assert.deepEqual(sent,before);
 });
 test('D32 capture and baseline explicitly select their matching volatile decoder mode',async()=>{
- const {t,sent}=mock(),base=t.command;t.command=async c=>c==='CAPS'?'CAPS DEMODFM PARLIO VFMCOLOR VBSD32':base(c);const r=new VideoReceiver({transport:t});await r.identify();await r.start({capture:'d32'});assert.ok(sent.includes('PVBS 1'));assert.ok(sent.includes('VFM 2 2 128 0 0 1 800 32 0 1'));await r.stop();await r.start();assert.ok(sent.includes('PVBS 0'));
+ const {t,sent}=mock(),base=t.command;t.command=async c=>c==='CAPS'?'CAPS DEMODFM PARLIO VFMCOLOR VBSD32':base(c);const r=new VideoReceiver({transport:t});await r.identify();await r.start({capture:'d32'});assert.ok(sent.includes('PVBS 1'));assert.ok(sent.includes('VFM 2 2 256 0 0 1 800 32 0 1'));await r.stop();await r.start();assert.ok(sent.includes('PVBS 0'));
 });

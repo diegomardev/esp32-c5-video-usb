@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {VideoFrame} from './frame.mjs';
-export function videoOptions(value={}){const o={frequency:5843,gain:34,pixels:128,standard:0,budget:800,color:true,segments:16,loOffset:-2,capture:'iq',...value};
+export function videoOptions(value={}){const o={frequency:5843,gain:34,pixels:256,standard:0,budget:800,color:true,segments:16,loOffset:0,capture:'iq',...value};
  if(!['iq','d32'].includes(o.capture)||!Number.isInteger(o.frequency)||o.frequency<5345||o.frequency>5945||!Number.isInteger(o.gain)||o.gain<30||o.gain>45||![64,128,256].includes(o.pixels)||![0,1,2].includes(o.standard)||!Number.isInteger(o.budget)||o.budget<50||o.budget>850||typeof o.color!=='boolean'||![8,16,32].includes(o.segments)||!Number.isInteger(o.loOffset)||o.loOffset< -3||o.loOffset>3)throw Error('Invalid video settings');return o;
 }
 export class VideoReceiver{

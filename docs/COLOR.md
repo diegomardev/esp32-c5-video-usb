@@ -71,3 +71,17 @@ referencia de crominancia; el cambio temporal no elimina todos esos defectos.
 Se verificó con una regresión que una fila clara antigua no puede quedar
 sobre una imagen nueva oscura, y con replay del NTSC real. Las capturas de
 la cámara permanecen privadas.
+
+
+## Visibilidad y ajustes · visor 0.3.2
+
+Al buscar sincronismo, el visor anterior colocaba un mensaje y una capa
+oscura encima de las filas que seguían mostrándose. Durante cualquier captura
+activa se oculta ahora ese panel: el estado de sincronismo permanece debajo
+del vídeo, sin oscurecerlo. El panel central solo se usa con el visor detenido.
+
+Los valores iniciales pasan a 256 píxeles y sintonía fina 0, coherentes con las
+últimas pruebas. Canal, ganancia, resolución, estándar, color, sintonía y modo
+de captura se conservan localmente tras validar sus rangos. La captura D32
+sigue siendo una elección explícita y requiere un firmware que anuncie esa
+capacidad; la calidad de la señal y las bandas de color siguen en desarrollo.
