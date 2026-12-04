@@ -18,7 +18,7 @@ física del firmware combinado queda pendiente con la placa desconectada.
 Este repositorio conserva el banco de pruebas independiente. Su firmware 0.3.0
 es solo de vídeo; para uso conjunto se recomienda el firmware de Laptimer.
 
-## Estado real · visor 0.5.0 / firmware 0.3.0
+## Estado real · visor 0.5.1 / firmware 0.3.0
 
 El firmware nuevo puede ensamblar imágenes reducidas de un solo campo en la
 placa y enviarlas completas por USB. El visor valida cada imagen antes de
@@ -137,7 +137,7 @@ Licencia GPL-3.0-only; las dependencias conservan sus propios avisos.
 1. Cierra la pestaña del laptimer u otros programas que usen el USB y detén el vídeo.
 2. Abre [el visor](https://diegomardev.github.io/esp32-c5-video-usb/) y pulsa **Instalar firmware de vídeo**.
 3. Pulsa **Seleccionar y preparar placa**. Puedes descargar una copia completa de la flash.
-4. Pulsa **Instalar firmware**. Se verifican los hashes descargados y la lectura tras grabar.
+4. Pulsa **Instalar firmware**. Se verifican los hashes descargados y las huellas calculadas por la placa tras grabar.
 5. Pulsa **Conectar al visor**, comprueba el canal y usa **Iniciar vídeo**.
 
 Es el firmware **solo de vídeo 0.3.0**, aplicación de 909.200 bytes, SHA-256
@@ -156,3 +156,12 @@ la calidad RF necesita comparación en placa. No se garantiza imagen perfecta.
 
 El diagnóstico del visor añade `FIRMWARE` y el último `USB END VFM` para distinguir
 un fin de captura de un último intento corto durante la recuperación automática.
+
+## Verificación compartida con Laptimer · visor 0.5.1
+
+Las dos webs usan el mismo adaptador de esptool-js: SHA-256 para descargar,
+MD5 calculado por el ESP32 frente a los bytes descargados para comprobar la
+escritura. Las lecturas de preparación y respaldo consumen y validan también
+el digest final del protocolo READ_FLASH. El firmware independiente no cambia.
+Un error de comunicación o hash impide declarar la instalación verificada;
+se cierra el puerto sin ordenar arrancar una aplicación sin verificar.

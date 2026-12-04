@@ -1,3 +1,4 @@
+import {guardFlashReads,verifyFlashedFiles} from './flash-verification.mjs';
 // Video-only installer, adapted from the Laptimer installer, using the official Espressif loader. GPL-3.0-or-later.
 export const FLASH_BYTES=0x400000,JOURNAL_START=0x200000;
 const regions=new Map([[0x2000,0x8000],[0x8000,0x9000],[0x10000,0x110000]]);
@@ -19,6 +20,7 @@ export async function prepareFirmware(fetcher=fetch,base=new URL('../firmware/',
  }));return {manifest,files};
 }
 export async function readRegion(loader,start,length,progress=()=>{}){
+ guardFlashReads(loader);
  const bytes=new Uint8Array(length);for(let offset=0;offset<length;offset+=65536){const size=Math.min(65536,length-offset),chunk=await loader.readFlash(start+offset,size);if(chunk.length!==size)throw Error('Lectura incompleta de la flash.');bytes.set(chunk,offset);progress(offset+size,length);}return bytes;
 }
 export function hasPartition(table,label,type,start,size){
@@ -50,10 +52,7 @@ export async function installFirmware(loader,firmware,progress=()=>{}){
  if(firmware.files.length!==3||new Set(firmware.files.map(f=>f.offset)).size!==3)throw Error('Faltan archivos de firmware.');
  await loader.writeFlash({fileArray:firmware.files.map(f=>({address:f.offset,data:f.data})),flashSize:'keep',flashMode:'keep',flashFreq:'keep',eraseAll:false,compress:true,
   reportProgress:(file,written,total)=>progress('write',(file+written/Math.max(1,total))/3)});
- for(const [index,file]of firmware.files.entries()){
-  const actual=await readRegion(loader,file.offset,file.data.length,(done,total)=>progress('verify',(index+done/total)/3));
-  if(await sha256(actual)!==file.sha256)throw Error('La verificación de la placa ha fallado. Puedes volver a instalar el firmware.');
- }
+ await verifyFlashedFiles(loader,firmware.files,progress);
  progress('done',1);
 }
 

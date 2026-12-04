@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -8,7 +9,7 @@ const table=firmware.files.find(f=>f.offset===0x8000).data;
 function board({name='ESP32-C5',size='4MB',secure=false,existingTable=table}={}){
  const writes=[],reads=[];const memory=new Uint8Array(FLASH_BYTES).fill(255);memory.set(existingTable,0x8000);memory.fill(0x6a,0x9000,0x10000);
  if(hasLaptimerJournal(existingTable))memory.fill(0x7b,0x200000);if(hasEventStore(existingTable))memory.fill(0x4c,0x110000,0x200000);
- const loader={chip:{CHIP_NAME:name,async getChipDescription(){return name+' rev.1.2';}},async detectChip(){},async getSecurityInfo(){return {parsedFlags:{SECURE_BOOT_EN:secure},flashCryptCnt:0};},async runStub(){},async detectFlashSize(){return size;},async readFlash(at,len){reads.push([at,len]);return memory.slice(at,at+len);},async writeFlash(options){writes.push(options);for(const file of options.fileArray)memory.set(file.data,file.address);options.reportProgress(2,1,1);}};
+ const loader={chip:{CHIP_NAME:name,async getChipDescription(){return name+' rev.1.2';}},async detectChip(){},async getSecurityInfo(){return {parsedFlags:{SECURE_BOOT_EN:secure},flashCryptCnt:0};},async runStub(){},async detectFlashSize(){return size;},async readFlash(at,len){reads.push([at,len]);return memory.slice(at,at+len);},async flashMd5sum(at,len){return createHash('md5').update(memory.subarray(at,at+len)).digest('hex');},async writeFlash(options){writes.push(options);for(const file of options.fileArray)memory.set(file.data,file.address);options.reportProgress(2,1,1);}};
  return {loader,memory,writes,reads};
 }
 test('included firmware loads locally and its hashes and partition boundaries match the tested images',()=>{

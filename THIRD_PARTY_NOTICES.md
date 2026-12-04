@@ -61,3 +61,5 @@ revisiones ya indicados. El fuente preferido completo se distribuye también en
 `web/firmware/video-source-0.3.0.zip`, con los avisos originales de ESPsoup,
 ESPARGOS, C5VRX por Twotoz y colaboradores, y demás componentes. No incluye
 imágenes del usuario ni respaldos de la placa.
+
+`web/src/md5.mjs` adapta js-md5 0.8.3 (Chen, Yi-Cyuan / emn178, MIT), con envoltura ESM sin exportaciones globales ni vía Node. Algoritmo sin cambios. Fuente: https://github.com/emn178/js-md5 · licencia: `web/firmware/JS-MD5-LICENSE.txt`. El adaptador de protocolo `flash-verification.mjs` es el mismo de Laptimer, GPL-3.0-or-later; el bundle de Espressif no se modifica.

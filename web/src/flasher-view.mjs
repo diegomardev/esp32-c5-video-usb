@@ -34,7 +34,7 @@ export class FlasherView{
   if(this.appBusy()){this.notify(this.t('Detén el vídeo antes de instalar el firmware.'));return;}
   if(this.root.open)return;
   this.installed=false;this.firmware=null;
-  this.root.innerHTML=`<div class="flasher-heading"><div><span class="mini-tag">${this.t('Instalador USB')}</span><h2 id="flasher-title">${this.t('Instalar firmware de vídeo')}</h2></div><button class="button secondary small" data-flash-action="close">${this.t('Cerrar')}</button></div><p>${this.t('Firmware incluido')} · Vídeo USB 0.3.0 · ESP32-C5 · 4 MB</p><p class="subtle">${this.t('Solo vídeo: sustituye temporalmente al laptimer. Para volver, instala su firmware desde la web de Laptimer.')}</p><p class="subtle">${this.t('La placa se reiniciará. NVS, eventos y registro de vueltas se conservan.')}</p><p class="subtle">${this.t('No desconectes el cable durante la instalación.')}</p><div class="flasher-progress"><strong data-flash-message role="status"></strong><progress data-flash-progress max="100" value="0" aria-label="${this.t('Instalar firmware')}"></progress><p data-flash-error role="alert" hidden></p></div><div class="flasher-actions"><button class="button secondary" data-flash-action="prepare">${this.t('Seleccionar y preparar placa')}</button><button class="button primary" data-flash-action="install">${this.t('Instalar firmware')}</button><button class="button secondary" data-flash-action="backup">${this.t('Descargar copia de seguridad')}</button><button class="button primary" data-flash-action="reconnect" hidden>${this.t('Conectar al visor')}</button></div><details><summary>${this.t('Detalles técnicos')}</summary><pre data-flash-log></pre></details><p class="subtle flasher-credit">Espressif esptool-js 0.7.1 · <a href="./firmware/FLASHER-LICENSES.txt" target="_blank" rel="noopener">Licencias / Licenses</a></p>`;
+  this.root.innerHTML=`<div class="flasher-heading"><div><span class="mini-tag">${this.t('Instalador USB')}</span><h2 id="flasher-title">${this.t('Instalar firmware de vídeo')}</h2></div><button class="button secondary small" data-flash-action="close">${this.t('Cerrar')}</button></div><p>${this.t('Firmware incluido')} · Vídeo USB 0.3.0 · ESP32-C5 · 4 MB</p><p class="subtle">${this.t('Solo vídeo: sustituye temporalmente al laptimer. Para volver, instala su firmware desde la web de Laptimer.')}</p><p class="subtle">${this.t('La placa se reiniciará. NVS, eventos y registro de vueltas se conservan.')}</p><p class="subtle">${this.t('No desconectes el cable durante la instalación.')}</p><div class="flasher-progress"><strong data-flash-message role="status"></strong><progress data-flash-progress max="100" value="0" aria-label="${this.t('Instalar firmware')}"></progress><p data-flash-error role="alert" hidden></p></div><div class="flasher-actions"><button class="button secondary" data-flash-action="prepare">${this.t('Seleccionar y preparar placa')}</button><button class="button primary" data-flash-action="install">${this.t('Instalar firmware')}</button><button class="button secondary" data-flash-action="backup">${this.t('Descargar copia de seguridad')}</button><button class="button primary" data-flash-action="reconnect" hidden>${this.t('Conectar al visor')}</button></div><details><summary>${this.t('Detalles técnicos')}</summary><pre data-flash-log></pre></details><p class="subtle flasher-credit">Espressif esptool-js 0.7.1 · <a href="./firmware/FLASHER-LICENSES.txt" target="_blank" rel="noopener">Licencias / Licenses</a> · js-md5 0.8.3 · <a href="./firmware/JS-MD5-LICENSE.txt" target="_blank" rel="noopener">MIT</a></p>`;
   this.root.showModal();this.label('Preparando instalador…');this.setBusy(true);
   try{if(!navigator.serial||!window.isSecureContext)throw Error(this.t('Necesitas Chrome o Edge con Web Serial y una conexión HTTPS o localhost.'));
    [this.sdk,this.firmware]=await Promise.all([import('./esptool-v0.7.1.mjs'),prepareFirmware()]);this.label('Selecciona la placa para empezar.');
@@ -53,10 +53,10 @@ export class FlasherView{
   }catch(error){this.showError(error);await this.release().catch(e=>this.log(e.message));}finally{this.setBusy(false);}
  }
  async install(){
-  if(this.busy||!this.loader)return;this.setBusy(true);this.root.querySelector('[data-flash-error]').hidden=true;
+  if(this.busy||!this.loader)return;this.installed=false;this.setBusy(true);this.root.querySelector('[data-flash-error]').hidden=true;
   try{await installFirmware(this.loader,this.firmware,(phase,fraction)=>{this.label(phase==='write'?'Instalando firmware…':phase==='verify'?'Verificando la escritura…':'Firmware instalado y verificado.');this.root.querySelector('[data-flash-progress]').value=phase==='write'?fraction*75:75+fraction*25;});
    this.installed=true;await this.release();this.label('Firmware instalado y verificado.');this.log(this.t('Puedes conectar la placa al visor de vídeo.'));
-  }catch(error){this.showError(error);}finally{this.setBusy(false);}
+  }catch(error){this.showError(error);this.log((error.code??'FLASH_ERROR')+': '+error.message);await this.release({reset:false}).catch(e=>this.log(e.message));}finally{this.setBusy(false);}
  }
  async backup(){
   if(this.busy||!this.loader)return;this.setBusy(true);this.label('Leyendo copia de seguridad…');
@@ -64,9 +64,9 @@ export class FlasherView{
    const url=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'})),link=document.createElement('a');link.href=url;link.download=`c5-video-backup-${new Date().toISOString().replaceAll(':','-')}.bin`;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);this.label('Copia preparada. Guárdala en tu ordenador.');
   }catch(error){this.showError(error);}finally{this.setBusy(false);}
  }
- async release(){
+ async release({reset=true}={}){
   this.loader=null;if(this.transport){const transport=this.transport;this.transport=null;
-   await releaseFlasherTransport(transport);
+   if(reset)await releaseFlasherTransport(transport);else await transport.disconnect();
   }
  }
  async reconnect(){if(this.busy||!this.installed)return;const port=this.port;this.root.close();await this.onReconnect(port);}
