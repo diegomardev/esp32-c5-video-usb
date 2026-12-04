@@ -125,3 +125,91 @@ reinicio pendiente; los fallos de comando se muestran y no generan otra
 captura oculta. «Diagnóstico de recepción» incluye el número de reajustes.
 Las pruebas cubren ausencia de VTX, filas válidas, cancelación, desconexión,
 fallo de resintonía y el ACK de un nuevo VFM que coincide con una parada.
+
+## Fotogramas coherentes · visor 0.4.0 / firmware 0.3.0
+
+`VFRAMES` negocia `PVFRAME 1` antes de VFM. El ESP32 ensambla una imagen
+progresiva reducida a partir de **un solo campo** PAL/NTSC: 128×120 en NTSC,
+128×144 en PAL con el perfil recomendado. También se puede elegir 256 píxeles. Se conserva una de cada dos líneas del
+campo; no equivale a digitalizar las 480/576 líneas activas de un fotograma
+entrelazado. La reducción limita RAM, tiempo de DSP y ancho de banda USB.
+
+La imagen contiene Y de todas sus filas y una rejilla U/V de 16 segmentos, medida cada ocho líneas físicas e
+interpolada a media altura dentro de ese mismo campo. No reutiliza luminancia ni
+crominancia de otro campo. Una fila ausente, un salto de captura o datos
+sobrescritos por DMA invalidan el ensamblado. Solo un búfer terminado y estable
+se encola como `VFR`; mientras se transmite no puede modificarse. USB lo envía
+en fragmentos acotados, sin detener la producción de RF. Una cabecera identifica
+el fotograma, dimensiones, estándar, segmentos y CRC de la imagen completa.
+
+La web valida longitud y CRC antes de sustituir atómicamente la imagen. Si falta
+el siguiente fotograma, conserva el último válido; el indicador de sincronismo
+muestra cuánto tiempo lleva retenido. También lo conserva durante el reajuste
+automático. Iniciar una sesión nueva sí elimina la imagen de la sesión anterior.
+El contador FPS mide llegadas de imágenes completas, no repintados de canvas.
+Los firmwares anteriores mantienen la ruta de líneas compatible.
+
+En NTSC/color, cada imagen 256×120 con 16 segmentos ocupa 32.640 bytes antes de
+cabecera. A 20 imágenes/s son 652.800 bytes/s; esto no acredita que la placa
+sostenga esa cadencia. La cadencia real y las pérdidas se deben medir con VTX.
+El búfer PAL máximo del perfil ocupa 39.168 bytes; la placa observada tenía
+98.412 bytes libres antes de abrir la captura. La prueba física sigue siendo
+necesaria: capacidad de asignación, integridad de fotograma y calidad RF son
+comprobaciones distintas.
+
+Además se corrige la fase media del mezclador por grupos: debe usar el residuo
+con signo tras plegar las vueltas completas de subportadora. Usar el incremento
+sin plegar añadía media vuelta falsa en ciertos grupos pares, invirtiendo el
+color (reproducido en PAL, paso 1, 16 segmentos). Una regresión compara la fase
+con la suma explícita de fasores. La conversión de unidades del D32 se aplaza
+hasta la ganancia de color, evitando divisiones y redondeos por cada cubeta.
+Desenrollar el primer bucle de luminancia empeoró el probe de 2,380 a 2,602
+ciclos/byte y se descartó. La versión final usa una escala afín exacta de los
+códigos D32, suma SWAR sin acarreos y conversión explícita en color/kHz. El
+probe físico bajó a 1,652 ciclos/byte. La normalización de Y conserva tip y
+porch en la misma escala. Las barras PAL/NTSC se verificaron hasta RGB.
+El generador de píxeles mantiene una ruta genérica y añade una ruta exacta
+por puntero para 256 píxeles, forzada a IRAM sin inline: 7.089 ciclos/línea
+frente a 10.168 en el probe previo. 4.096 casos comparan sus bytes con el
+cuerpo anterior fijado de ESPsoup, incluida la ruta genérica.
+
+Validación inicial: pruebas de fragmentación, CRC, sustitución completa,
+retención, reinicio, campos incompletos, búfer inmutable durante USB, PAL/NTSC y
+fase de grupos pares. El demodulador C produjo imágenes completas de las barras
+sintéticas PAL y NTSC, verificadas hasta RGB. Las pruebas estrictas originales
+de saturación del D32 siguen teniendo cuatro límites incumplidos tanto antes
+como después de esta optimización; no se presentan como una validación total
+de fidelidad de color ni como vídeo perfecto con cámara real.
+
+La primera prueba física del ensamblador con color cada cuatro líneas no
+completó imágenes: descartó 73/113/119 campos en tres capturas de dos segundos,
+con un 3,7–6,1 % de muestras perdidas. Se conserva como resultado negativo.
+La segunda prueba, con color cada ocho líneas antes de las optimizaciones,
+tampoco completó imágenes. Sus capturas permanecen como resultado negativo.
+
+Después de las optimizaciones se revisaron las imágenes reales de tres
+capturas consecutivas de dos segundos en R6, ganancia 34 y PLSB 4:
+
+| Modo | Imágenes completas recibidas | Descartes del ensamblador | Muestras perdidas |
+| --- | ---: | ---: | ---: |
+| B/N 256×120 | 40 | 0 | 2,41 % |
+| Color 256×120 | 14 | 17 | 1,70 % |
+| Color 128×120 | 38 | 3 | 0,05 % |
+
+No se presentan como una comparación controlada de fidelidad/rango: el nivel
+RF cambió entre capturas. 128 píxeles fue la ruta de color más estable de esta
+prueba y pasa a ser el perfil recomendado. La migración de preferencias es
+única; una elección explícita posterior de 256 píxeles se conserva. El modo
+128 emitió 38 imágenes en los dos segundos completos; su tramo activo tuvo
+aproximadamente 29 imágenes/s, sin acreditar una cadencia sostenida de 30 fps.
+Las imágenes privadas de la cámara no se publican en el repositorio.
+
+En B/N hubo un overrun por cada imagen completa: la llamada CRC de 30 kB de
+golpe introducía un pico de trabajo. Se sustituye por CRC incremental de
+máximo 1.024 bytes por bloque RX, seguido de encolado USB de máximo 512 bytes.
+La prueba verifica el mismo CRC de imagen completa con un oráculo independiente,
+la inmutabilidad del búfer y la ausencia de paquetes parciales visibles.
+La retención de un fotograma válido no vuelve a convertir su RGB en cada RAF;
+solo se dibuja uno nuevo o un cambio de saturación. El repintado permite hasta
+60 Hz en esta ruta; el indicador FPS sigue contando imágenes recibidas.
+La comprobación final con este CRC acotado se realizará también desde Chrome.

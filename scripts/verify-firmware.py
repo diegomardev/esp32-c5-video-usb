@@ -35,7 +35,7 @@ def verify(build):
     app = (build / 'esp_sdr.bin').read_bytes()
     if not app or len(app) > 0x100000:
         raise RuntimeError('Application exceeds the preserved 1 MiB slot')
-    report = {'version': 'video-usb-0.2.1', 'upstream': json.loads((ROOT / 'firmware/upstream.json').read_text()),
+    report = {'version': 'video-usb-0.3.0', 'upstream': json.loads((ROOT / 'firmware/upstream.json').read_text()),
               'app_bytes': len(app), 'app_sha256': hashlib.sha256(app).hexdigest(),
               'flash_size': 0x400000, 'app_offset': 0x10000,
               'persistent_storage_enabled': False,

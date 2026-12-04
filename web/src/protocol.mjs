@@ -14,6 +14,13 @@ export function vfcHeader(line){
  const [seq,atUs,lines,fieldSize,every]=p.slice(1,6).map(Number),segments=(fieldSize-2)/2,bytes=lines*(10+2*segments);
  return {seq,atUs,lines,segments,every,step:Number(p[7]),crc:parseInt(p[6],16),bytes};
 }
+export function vfrHeader(line){
+ const p=line.split(/\s+/);
+ if(p.length!==8||p[0]!=='VFR'||!integer(p[1])||!integer(p[2],Number.MAX_SAFE_INTEGER)||!p.slice(3,7).every(x=>integer(x,256))||![64,128,256].includes(Number(p[3]))||![120,144].includes(Number(p[4]))||![1,2].includes(Number(p[5]))||![0,8,16,32].includes(Number(p[6]))||! /^[0-9a-f]{8}$/i.test(p[7]))throw Error('Invalid VFR header');
+ const [seq,atUs,width,height,standard,segments]=p.slice(1,7).map(Number);
+ if(height!==(standard===2?120:144))throw Error('VFR picture/standard mismatch');
+ return {picture:true,seq,atUs,width,height,standard,segments,bytes:height*(width+segments),crc:parseInt(p[7],16)};
+}
 export class VflParser{
  constructor(onMessage=()=>{}){this.onMessage=onMessage;this.reset();}
  reset(){this.buffer=new Uint8Array(0);this.header=null;this.stats={packets:0,crcErrors:0,invalidHeaders:0};}
@@ -25,12 +32,13 @@ export class VflParser{
    if(this.header){const h=this.header;if(this.buffer.length-offset<h.bytes)break;
     const payload=this.buffer.slice(offset,offset+h.bytes);offset+=h.bytes;this.header=null;
     if(crc32(payload)!==h.crc){this.stats.crcErrors++;this.onMessage({kind:'error',code:'crc'});continue;}
-    this.stats.packets++;this.onMessage({kind:h.segments?'color':'lines',header:h,payload});continue;
+    this.stats.packets++;this.onMessage({kind:h.picture?'picture':h.segments?'color':'lines',header:h,payload});continue;
    }
    const nl=this.buffer.indexOf(10,offset);if(nl<0){if(this.buffer.length-offset>1024){this.stats.invalidHeaders++;throw Error('Invalid serial stream: text exceeds limit');}break;}
    if(nl-offset>1024){this.stats.invalidHeaders++;offset=nl+1;continue;}
    const line=new TextDecoder().decode(this.buffer.subarray(offset,nl)).replace(/\r$/,'');offset=nl+1;if(!line)continue;
    if(line.startsWith('VFL ')){try{this.header=vflHeader(line);}catch{this.stats.invalidHeaders++;this.onMessage({kind:'error',code:'header'});}continue;}
+   if(line.startsWith('VFR ')){try{this.header=vfrHeader(line);}catch{this.stats.invalidHeaders++;this.onMessage({kind:'error',code:'header'});}continue;}
    if(line.startsWith('VFC ')){try{this.header=vfcHeader(line);}catch{this.stats.invalidHeaders++;this.onMessage({kind:'error',code:'header'});}continue;}
    // Colour and unrelated binary protocols need their own parser. Never read
    // their payload as luminance or invent a frame from arbitrary USB data.

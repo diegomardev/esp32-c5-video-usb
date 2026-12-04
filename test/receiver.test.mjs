@@ -44,3 +44,16 @@ test('D32 mode is refused before retuning on old firmware',async()=>{
 test('D32 capture and baseline explicitly select their matching volatile decoder mode',async()=>{
  const {t,sent}=mock(),base=t.command;t.command=async c=>c==='CAPS'?'CAPS DEMODFM PARLIO VFMCOLOR VBSD32':base(c);const r=new VideoReceiver({transport:t});await r.identify();await r.start({capture:'d32'});assert.ok(sent.includes('PVBS 1'));assert.ok(sent.includes('VFM 2 2 256 0 0 1 800 32 0 1'));await r.stop();await r.start();assert.ok(sent.includes('PVBS 0'));
 });
+
+test('new firmware assembles pictures on the ESP; heartbeats cannot erase the last good picture',async()=>{
+ const {t,sent}=mock(),base=t.command;t.command=async c=>c==='CAPS'?'CAPS DEMODFM PARLIO VFMCOLOR VBSD32 VFRAMES':base(c);
+ let at=100;const r=new VideoReceiver({transport:t,now:()=>at});await r.identify();await r.start({capture:'d32'});
+ assert.ok(sent.includes('PVFRAME 1'));assert.ok(sent.includes('VFM 2 2 256 0 0 1 800 16 0 1'));
+ const payload=new Uint8Array(120*(64+8)).fill(213,0,120*64);
+ t.listener({kind:'picture',header:{seq:10,width:64,height:120,standard:2,segments:8,bytes:payload.length},payload});
+ const good=r.frame.rgba(at).slice();at=500;
+ t.listener({kind:'lines',header:{seq:11,lines:0,pixels:256,status:0,gap:0},payload:new Uint8Array()});
+ assert.deepEqual(r.frame.rgba(at),good);assert.equal(r.frame.completeFrames,1);assert.equal(r.recoveries,0);
+ at=2000;await r.checkSignal();assert.deepEqual(r.frame.rgba(at),good);assert.equal(r.frame.status(at).locked,false);
+ assert.equal(r.frame.lastSeq,null);await r.stop();
+});

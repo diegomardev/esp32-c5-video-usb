@@ -11,7 +11,7 @@ export function activeRow(line,ntsc){
 const fresh=(time,at,ttl)=>Number.isFinite(time)&&at-time>=0&&at-time<=ttl;
 export class VideoFrame{
  constructor(){this.colorEnabled=false;this.coherent=true;this.coherenceMs=80;this.autoColor=true;this.deinterlace=true;this.saturation=1;this.reset();}
- reset(){this.width=128;this.height=576;this.ntsc=false;this.allocateLuma();this.allocateColor(16);this.lastPacket=-Infinity;this.lastSeq=null;this.locked=false;this.receivedLines=0;this.receivedColorLines=0;this.gapSamples=0;}
+ reset(keepPicture=false){const saved=keepPicture&&this.wholePicture?Object.fromEntries(['wholePicture','completeFrames','pictureTimes','width','height','ntsc','output','lastPacket','receivedLines'].map(k=>[k,this[k]])):null;this.wholePicture=null;this.completeFrames=0;this.pictureTimes=[];this.width=128;this.height=576;this.ntsc=false;this.allocateLuma();this.allocateColor(16);this.lastPacket=-Infinity;this.lastSeq=null;this.locked=false;this.receivedLines=0;this.receivedColorLines=0;this.gapSamples=0;if(saved)Object.assign(this,saved);}
  allocateLuma(){this.latestLumaStamp=0;this.latestLumaAt=-Infinity;this.hasLumaStamp=false;this.data=new Float32Array(this.width*this.height);this.rowAt=new Float64Array(this.height).fill(-Infinity);this.rowStamp=new Uint32Array(this.height);this.output=new Uint8ClampedArray(this.width*this.height*4);}
  allocateColor(segments){this.chromaGain=1;this.burstHistory=[];this.segments=segments;this.uv=new Float32Array(this.height*segments*2);this.colorAt=new Float64Array(this.height).fill(-Infinity);this.colorStamp=new Uint32Array(this.height);this.weakAt=new Float64Array(this.height).fill(-Infinity);}
  acceptSequence(seq){if(this.lastSeq!==null){const delta=(seq-this.lastSeq)>>>0;if(!delta||delta>=0x80000000)return false;}this.lastSeq=seq;return true;}
@@ -31,6 +31,38 @@ export class VideoFrame{
   }
   return changed;
  }
+ ingestPicture({header:h,payload},at=performance.now()){
+  if(payload.length!==h.bytes||h.bytes!==h.height*(h.width+h.segments))throw Error('Incomplete picture');
+  if(!this.acceptSequence(h.seq))return false;
+  // Commit one immutable, complete picture. No earlier rows or UV are retained.
+  this.width=h.width;this.height=h.height;this.ntsc=h.standard===2;
+  this.output=new Uint8ClampedArray(this.width*this.height*4);
+  this.wholePicture={payload:payload.slice(),segments:h.segments};
+  this.lastPacket=at;this.locked=true;this.completeFrames++;this.receivedLines+=h.height;
+  this.pictureTimes.push(at);this.pictureTimes=this.pictureTimes.filter(t=>at-t<=1000);
+  return true;
+ }
+ pictureRgba(at,ttl){
+  const out=this.output,valid=true,p=this.wholePicture,n=p.segments,base=this.width*this.height,colors=this.colorEnabled&&n;
+  const signed=x=>x>127?x-256:x;
+  for(let y=0;y<this.height;y++)for(let x=0;x<this.width;x++){
+   const o=(y*this.width+x)*4;let R=0,G=0,B=0;
+   if(valid){
+    const Y=(p.payload[y*this.width+x]-64)*255/149;let U=0,V=0;
+    if(colors){
+     const cx=(x+.5)*n/this.width-.5,cy=(y+.5)/2-.5;
+     const left=Math.max(0,Math.min(n-1,Math.floor(cx))),right=Math.max(0,Math.min(n-1,Math.floor(cx)+1)),tx=Math.max(0,Math.min(1,cx-Math.floor(cx)));
+     const top=Math.max(0,Math.min(this.height/2-1,Math.floor(cy))),bottom=Math.max(0,Math.min(this.height/2-1,Math.floor(cy)+1)),ty=Math.max(0,Math.min(1,cy-Math.floor(cy)));
+     const sample=(row,c)=>signed(p.payload[base+2*(row*n+left)+c])*(1-tx)+signed(p.payload[base+2*(row*n+right)+c])*tx;
+     U=(sample(top,0)*(1-ty)+sample(bottom,0)*ty)*255/149*this.saturation;
+     V=(sample(top,1)*(1-ty)+sample(bottom,1)*ty)*255/149*this.saturation;
+    }
+    R=Y+V/.877;B=Y+U/.493;G=(Y-.299*R-.114*B)/.587;
+   }
+   out[o]=R;out[o+1]=G;out[o+2]=B;out[o+3]=255;
+  }
+  return out;
+ }
  ingestColor({header:h,payload},at=performance.now()){
   const stride=10+2*h.segments;if(payload.length!==h.lines*stride)throw Error('Incomplete colour payload');
   if(!this.acceptSequence(h.seq)||!this.colorEnabled)return false;
@@ -48,7 +80,9 @@ export class VideoFrame{
   }
   return changed;
  }
- status(at=performance.now(),ttl=2000){let luma=0,color=0;for(let y=0;y<this.height;y++){luma+=fresh(this.rowAt[y],at,ttl);color+=fresh(this.colorAt[y],at,1500);}return {width:this.width,height:this.height,standard:this.ntsc?'NTSC':'PAL',locked:this.locked&&fresh(this.lastPacket,at,ttl),coverage:luma/this.height,colorCoverage:color/this.height,color:this.colorEnabled,lines:this.receivedLines,colorLines:this.receivedColorLines,gapSamples:this.gapSamples};}
+ status(at=performance.now(),ttl=2000){
+  if(this.wholePicture){const valid=fresh(this.lastPacket,at,Math.min(ttl,500)),times=this.pictureTimes.filter(t=>at-t<=1000),fps=times.length>=2?1000*(times.length-1)/(times.at(-1)-times[0]):0;return {width:this.width,height:this.height,standard:this.ntsc?'NTSC':'PAL',locked:valid,coverage:valid?1:0,colorCoverage:valid&&this.wholePicture.segments?1:0,color:this.colorEnabled,lines:this.receivedLines,frames:this.completeFrames,fps,whole:true,staleMs:Math.max(0,at-this.lastPacket),gapSamples:0};}
+  let luma=0,color=0;for(let y=0;y<this.height;y++){luma+=fresh(this.rowAt[y],at,ttl);color+=fresh(this.colorAt[y],at,1500);}return {width:this.width,height:this.height,standard:this.ntsc?'NTSC':'PAL',locked:this.locked&&fresh(this.lastPacket,at,ttl),coverage:luma/this.height,colorCoverage:color/this.height,color:this.colorEnabled,lines:this.receivedLines,colorLines:this.receivedColorLines,gapSamples:this.gapSamples};}
  colorPlane(at){
   const stride=2*this.segments,plane=new Float32Array(this.height*stride),rows=[];
   for(let y=0;y<this.height;y++)if(fresh(this.colorAt[y],at,1500))rows.push(y);
@@ -82,6 +116,7 @@ export class VideoFrame{
   return rowPlan(rows,this.height);
  }
  rgba(at=performance.now(),ttl=2000){
+  if(this.wholePicture)return this.pictureRgba(at,Math.min(ttl,500));
   const out=this.output,uv=this.colorEnabled?this.colorPlane(at):null,stride=2*this.segments,colorGain=this.saturation*(this.autoColor?this.chromaGain:1),plan=this.coherent?this.lumaPlan(at,ttl):null;
   for(let y=0;y<this.height;y++){
    // Bob deinterlacing: use the freshest row in each field pair instead of

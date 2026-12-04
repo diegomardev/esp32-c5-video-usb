@@ -14,25 +14,39 @@ static void __attribute__((noinline)) VFP_ATTR vf_disc_cvbs(
         // eight-byte boxcar by 12.5 ns; sync and burst are recovered together.
         uint32_t word0, word1;
         memcpy(&word0, x, 4); memcpy(&word1, x + 4, 4);
-        const uint32_t lanes = ((word0 >> 8) & 0x003f003fu)
-                             + ((word1 >> 8) & 0x003f003fu);
-        unsigned sum = (lanes & 255u) + (lanes >> 16);
-        // 0.2 us mean, 20 MHz / 1024 frequency units, offset irrelevant to sync.
-        // Exact unsigned division over this bounded domain: numerator <= 48415,
-        // floor(n/63) == (n*66577)>>22; the product fits uint32_t. The C5
-        // compiler emitted a slow DIVU for /63 here (5 million divisions/s).
-        const uint32_t numerator = sum * 192u + 31u;
-        v[b] = (int16_t)((int32_t)((numerator * 66577u) >> 22) - 307);
+        const uint32_t lanes = (word0 & 0x3f003f00u) + (word1 & 0x3f003f00u);
+        // Sum the two independent byte lanes without carries (each <=126).
+        // Bit 23 is zero, so extracting at 23 also applies the factor of two.
+        v[b] = (int16_t)((int32_t)((lanes + (lanes << 16)) >> 23) - 202);
+    }
+}
+static inline __attribute__((always_inline)) void video_color_acc_unit(
+        const uint8_t *restrict x,unsigned g,int32_t *restrict acc,const unsigned P) {
+    for(unsigned m=0;m<P;m++)acc[m]=0;
+    for(unsigned j=0;j<g;j++,x+=P){
+#pragma GCC unroll 16
+        for(unsigned m=0;m<P;m++)acc[m]+=x[m]&63u;
     }
 }
 static void __attribute__((noinline)) VFP_ATTR vc_acc_cvbs(
         const uint8_t *restrict x, unsigned g, int32_t *restrict acc,
         unsigned P, unsigned S) {
+    if (S==1 && P==9) { video_color_acc_unit(x,g,acc,9); return; }
+    if (S==1 && P==11) { video_color_acc_unit(x,g,acc,11); return; }
     for (unsigned m = 0; m < P; m++) acc[m] = 0;
     for (unsigned j = 0; j < g; j++, x += P * S) {
         for (unsigned m = 0; m < P; m++) acc[m] += x[m * S] & 63u;
     }
-    // Same units as the existing colour mixer: phase increments over S bytes.
-    // DC is removed by vc_sum, so the frequency offset need not be added.
-    for (unsigned m = 0; m < P; m++) acc[m] = (acc[m] * (int32_t)(96 * S) + 31) / 63;
+    // Keep exact integer codes here. Scaling every bucket used P divisions
+    // per mixer group and rounded before removing DC. The linear scale is
+    // folded into gc once per line instead (video_cvbs_gain below).
+}
+static inline unsigned video_cvbs_gain(unsigned std, unsigned step) {
+    return (std == 2 ? 4320u : 4447u) * step;
+}
+// Phase of the MEAN discrete group, after whole subcarrier turns fold out.
+// Using the unwrapped P*increment introduces a false half-turn when a group
+// has an even number of samples and an odd number of nominal carrier turns.
+static inline uint32_t video_color_group_phase(unsigned g,unsigned P,uint32_t incs) {
+    return (uint32_t)((int64_t)(g-1)*(int32_t)(P*incs)/2);
 }

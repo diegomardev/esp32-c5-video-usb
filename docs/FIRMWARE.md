@@ -6,7 +6,7 @@ la salida AV ni necesita el DAC de resistencias de C5VRX.
 
 ## Adaptación de este proyecto
 
-La versión `video-usb-0.2.1` se construye a partir del submódulo fijado, sin
+La versión `video-usb-0.3.0` se construye a partir del submódulo fijado, sin
 modificarlo. `scripts/prepare-firmware.py` genera el proyecto temporal en
 `work/firmware-project`, aplica el arranque sin persistencia y el overlay de captura/color de
 `scripts/adapt-cvbs.py`. El diff de arranque queda junto al código generado;
@@ -134,3 +134,10 @@ no porcentaje de CPU libre. Los tramos IQ perdieron 0,43 % y 0,60 %; el nivel
 previo cayó de 98 a 54 en el último, por lo que no se infiere una ganancia de
 alcance ni una comparación visual controlada de esos tres tramos. La captura
 NTSC D32 en color es real; conserva bandas y no alcanza la calidad de C5VRX AV.
+
+
+La 0.3.0 añade la capacidad `VFRAMES` y la selección volátil `PVFRAME 1` para
+ensamblar imágenes completas reducidas en el ESP32. `PVFRAME 0` conserva VFL/VFC.
+`PVFRAME?` muestra completos/descartados y el progreso del último ensamblado.
+La copia principal del evento y el resto de particiones siguen fuera del slot
+de aplicación; no se inicializa ni borra NVS. Ver [COLOR.md](COLOR.md).

@@ -7,8 +7,10 @@ export class VideoReceiver{
  constructor({transport,canStart=()=>true,acquire=async()=>()=>{},onState=()=>{},now=()=>performance.now(),recoveryAfterMs=1500}){Object.assign(this,{transport,canStart,acquire,onState,now,recoveryAfterMs});this.recoveries=0;this.frame=new VideoFrame();this.state='disconnected';this.generation=0;this.errors=0;this.unsubscribe=transport.subscribe(m=>this.message(m));}
  change(state,error=null){this.state=state;this.onState({state,error});}
  message(m){
-  if(m.kind==='lines'&&this.state==='receiving'){
-   const at=this.now();if(this.frame.ingest(m,at))this.lastVideoAt=at;
+  if(m.kind==='picture'&&this.state==='receiving'){
+   const at=this.now();if(this.frame.ingestPicture(m,at))this.lastVideoAt=at;
+  }else if(m.kind==='lines'&&this.state==='receiving'){
+   const at=this.now();if(!this.framed&&this.frame.ingest(m,at))this.lastVideoAt=at;
    this.checkSignal();
   }else if(m.kind==='color'&&this.state==='receiving')this.frame.ingestColor(m,this.now());
   else if(m.kind==='error'){this.errors++;this.checkSignal();}
@@ -16,11 +18,12 @@ export class VideoReceiver{
   else if(m.kind==='text'&&m.line.startsWith('END VFM ')){this.streaming=false;if(this.state==='receiving'){this.release?.();this.release=null;this.change('ready');}}
  }
  async configureStream(options,generation){
-  const commands=[`FREQ ${options.frequency+options.loOffset}`,`GAIN MANUAL ${options.gain}`,'VFMSRC 1','PLSB AUTO',...(this.capabilities.has('VBSD32')?[`PVBS ${options.capture==='d32'?1:0}`]:[])];
+  this.framed=this.capabilities.has('VFRAMES');
+  const commands=[`FREQ ${options.frequency+options.loOffset}`,`GAIN MANUAL ${options.gain}`,'VFMSRC 1','PLSB AUTO',...(this.framed?['PVFRAME 1']:[]),...(this.capabilities.has('VBSD32')?[`PVBS ${options.capture==='d32'?1:0}`]:[])];
   for(const command of commands){if(generation!==this.generation)return;await this.transport.command(command);}
   if(generation!==this.generation)return;
-  this.frame.reset();this.frame.colorEnabled=options.color;
-  await this.transport.command(`VFM 2 2 ${options.pixels} ${options.standard} 0 1 ${options.budget}${options.color?` ${options.capture==='d32'?32:options.segments} 0 ${options.capture==='d32'?1:2}`:''}`,l=>l.startsWith('OK VFM '),8000);
+  this.frame.reset(this.state==='recovering');this.frame.colorEnabled=options.color;
+  await this.transport.command(`VFM 2 2 ${options.pixels} ${options.standard} 0 1 ${options.budget}${options.color?` ${this.framed?16:options.capture==='d32'?32:options.segments} 0 ${options.capture==='d32'?1:2}`:''}`,l=>l.startsWith('OK VFM '),8000);
   if(generation!==this.generation){
    // A manual stop must still stop a VFM that was acknowledged meanwhile.
    if(this.transport.connected&&this.state==='stopping')this.streaming=true;
@@ -73,6 +76,7 @@ export class VideoReceiver{
     report.push(await this.transport.command(command,line=>line.startsWith(prefix),4000));
    }
    if(this.capabilities.has('VBSD32')){if(generation!==this.generation||this.state!=='ready')throw Error('Video state changed during diagnostics');report.push(await this.transport.command('PVBS?',line=>line.startsWith('PVBS '),4000));}
+   if(this.capabilities.has('VFRAMES'))report.push(await this.transport.command('PVFRAME?',line=>line.startsWith('PVFRAME '),4000));
    if(this.recoveries)report.unshift(`WEB auto_reacquisitions ${this.recoveries}`);
    return report.join('\n');
   }finally{release();}

@@ -40,3 +40,10 @@ Este proyecto no es una versión oficial ni está avalado por sus autores.
 [Pwn3dP4nd4/FPV-PitScope](https://github.com/Pwn3dP4nd4/FPV-PitScope),
 antes FPVDesktopWiFiReceiver, se revisó como referencia. Usa RTL8812BU y su
 integración de kepyur. No se ha incorporado código GPL-2.0-only de ese proyecto.
+
+La optimización de área `firmware/overlay/video_slice.h` adapta la función
+`vf_slice` del mismo `demod_dsp.h` fijado de ESPsoup, conservando su aviso
+GPL-3.0-or-later y autoría. `test/fixtures/slice_reference.h` conserva el cuerpo
+anterior, con nombre distinto, como oráculo independiente de la optimización.
+Las modificaciones añaden una ruta exacta por puntero y fuerzan su ubicación
+en IRAM; no se atribuye la función original a este proyecto.

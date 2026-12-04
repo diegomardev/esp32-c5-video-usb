@@ -6,13 +6,22 @@ Visor experimental de vídeo analógico PAL/NTSC por USB con un ESP32-C5.
 Proyecto independiente de [Laptimer ESP32](https://github.com/diegomardev/laptimer-esp32),
 con módulos preparados para una integración posterior.
 
-## Estado real · v0.2.1
+## Estado real · visor 0.4.0 / firmware 0.3.0
+
+El firmware nuevo puede ensamblar imágenes reducidas de un solo campo en la
+placa y enviarlas completas por USB. El visor valida cada imagen antes de
+mostrarla y conserva la última buena cuando falla la siguiente. La calidad
+con señal real continúa en pruebas; no se promete una imagen perfecta ni la
+resolución/cadencia completas de PAL/NTSC. Ver [reconstrucción y límites](docs/COLOR.md).
+
 
 - Web funcional en español/inglés y tema claro/oscuro.
-- Parser del protocolo VFL de ESPsoup con CRC32 y límites de memoria.
+- Fotogramas VFR completos montados en el ESP32; VFL/VFC compatibles con firmware anterior.
+- CRC de imagen completa, retención de la última válida e indicador de FPS reales.
 - Reconstrucción de luminancia y color PAL/NTSC (VFL/VFC), suavizado y caducidad.
 - Color por defecto, saturación, desentrelazado opcional y sintonía fina.
-- Presupuesto USB de 800 kB/s y dibujo hasta 25 Hz; no son 25 fotogramas completos/s.
+- Perfil de color 128×120 NTSC / 128×144 PAL; resolución horizontal 256 disponible.
+- Imágenes reducidas de un campo, sin mezclar líneas de campos anteriores.
 - Transporte Web Serial, detección de capacidades y controles de un solo canal.
 - Demostración explícita con patrón sintético, sin usar la placa.
 - Pruebas automáticas de datos fragmentados, corrupción, sincronismo,
@@ -23,8 +32,8 @@ instalado en la Mini C5 (4 MB, sin PSRAM). Prueba de 8 segundos en R6: señal
 NTSC, 9402 paquetes sin errores CRC e imagen reconocible en blanco y negro.
 También se ha comprobado la imagen en directo en Chrome por Web Serial.
 Todavía hay bandas/distorsión y falta validar el uso sostenido.
-En esta versión, enciende el VTX antes de pulsar **Iniciar vídeo**; si se encendió
-después, pulsa **Detener** y vuelve a iniciar para reajustar la captura.
+En aquella primera versión había que encender el VTX antes de iniciar la captura.
+El visor actual reajusta automáticamente la captura si deja de recibir imágenes válidas.
 La demostración y las pruebas sintéticas **no demuestran recepción física**.
 El código de firmware y su compilación están en `firmware/` y `scripts/`.
 Todavía no se ofrece un instalador web.
