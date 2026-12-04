@@ -25,7 +25,7 @@ const bands=[['R',[5658,5695,5732,5769,5806,5843,5880,5917]],['A',[5865,5845,582
 $('#channel').innerHTML=bands.map(([band,fs])=>`<optgroup label="${band}">${fs.map((f,i)=>`<option value="${band}${i+1}" data-frequency="${f}" ${band==='R'&&i===5?'selected':''}>${band}${i+1} · ${f} MHz</option>`).join('')}</optgroup>`).join('')+'<option value="manual">Manual</option>';
 $('#channel').addEventListener('change',()=>{const f=$('#channel').selectedOptions[0].dataset.frequency;if(f)$('#frequency').value=f;});$('#frequency').addEventListener('input',()=>$('#channel').value='manual');
 $('#language').addEventListener('click',()=>{language=language==='es'?'en':'es';localStorage.setItem('video-language',language);preferences();});$('#theme').addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';localStorage.setItem('video-theme',theme);preferences();});
-$('#connect').addEventListener('click',async()=>{if(busy)return;busy=true;error='';renderState();try{
+$('#connect').addEventListener('click',async()=>{if(busy)return;if(demo){demo=false;demoFrame=null;renderer.clear();}busy=true;error='';renderState();try{
  if(transport.connected){await receiver.stop();await transport.close();}
  else{if(!navigator.serial)throw Error(t('Usa Chrome o Edge en HTTPS o localhost.','Use Chrome or Edge on HTTPS or localhost.'));const port=await navigator.serial.requestPort({filters:[{usbVendorId:0x303a}]});await transport.open(port);await receiver.identify();}
  }catch(e){error=e.message;await transport.close();}finally{busy=false;renderState();}});
