@@ -9,16 +9,20 @@
 static void __attribute__((noinline)) VFP_ATTR vf_disc_cvbs(
         const uint8_t *restrict x, unsigned nb, int16_t *restrict v) {
     for (unsigned b = 0; b < nb; b++, x += 8) {
-        // DMA blocks are four-byte aligned. Sum eight codes with independent
-        // 16-bit lanes (each <= 252), avoiding a 40-million-iteration byte loop.
+        // D32 emits paired codes: read one 50 ns value per pair (20 MS/s),
+        // rather than summing both copies. Odd-byte centres shift the previous
+        // eight-byte boxcar by 12.5 ns; sync and burst are recovered together.
         uint32_t word0, word1;
         memcpy(&word0, x, 4); memcpy(&word1, x + 4, 4);
-        word0 &= 0x3f3f3f3fu; word1 &= 0x3f3f3f3fu;
-        const uint32_t lanes = (word0 & 0x00ff00ffu) + ((word0 >> 8) & 0x00ff00ffu)
-                             + (word1 & 0x00ff00ffu) + ((word1 >> 8) & 0x00ff00ffu);
-        unsigned sum = (lanes & 65535u) + (lanes >> 16);
+        const uint32_t lanes = ((word0 >> 8) & 0x003f003fu)
+                             + ((word1 >> 8) & 0x003f003fu);
+        unsigned sum = (lanes & 255u) + (lanes >> 16);
         // 0.2 us mean, 20 MHz / 1024 frequency units, offset irrelevant to sync.
-        v[b] = (int16_t)((int32_t)((sum * 96u + 31u) / 63u) - 307);
+        // Exact unsigned division over this bounded domain: numerator <= 48415,
+        // floor(n/63) == (n*66577)>>22; the product fits uint32_t. The C5
+        // compiler emitted a slow DIVU for /63 here (5 million divisions/s).
+        const uint32_t numerator = sum * 192u + 31u;
+        v[b] = (int16_t)((int32_t)((numerator * 66577u) >> 22) - 307);
     }
 }
 static void __attribute__((noinline)) VFP_ATTR vc_acc_cvbs(

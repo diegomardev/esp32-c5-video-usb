@@ -25,6 +25,11 @@ int main(void) {
   vf_disc_cvbs(x,128,a);
   assert(abs(a[0]-(int)lround(code*768.0/63.0-307))<=1);
  }
+ // Exhaust all sums of four unique 50 ns codes; state bits never contribute.
+ for(unsigned sum=0;sum<=252;sum++){
+  unsigned remaining=sum;for(unsigned j=0;j<4;j++){unsigned c=remaining>63?63:remaining;x[2*j]=x[2*j+1]=c|192u;remaining-=c;}
+  vf_disc_cvbs(x,1,a);assert(a[0]==(int)((sum*192u+31u)/63u)-307);
+ }
  for(unsigned P=9;P<=11;P+=2)for(unsigned S=1;S<=4;S*=2){
   const unsigned g=8;int32_t acc[11],other[11];
   for(unsigned j=0;j<1024;j++){x[j]=20+(unsigned)lround(8+7*cos(j*.57));changed[j]=x[j]|((j&3u)<<6);}

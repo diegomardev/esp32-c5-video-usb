@@ -6,7 +6,7 @@ la salida AV ni necesita el DAC de resistencias de C5VRX.
 
 ## Adaptación de este proyecto
 
-La versión `video-usb-0.2.0` se construye a partir del submódulo fijado, sin
+La versión `video-usb-0.2.1` se construye a partir del submódulo fijado, sin
 modificarlo. `scripts/prepare-firmware.py` genera el proyecto temporal en
 `work/firmware-project`, aplica el arranque sin persistencia y el overlay de captura/color de
 `scripts/adapt-cvbs.py`. El diff de arranque queda junto al código generado;
@@ -108,3 +108,29 @@ estricta original de ESPsoup detecta menor saturación en cuatro casos. No se
 ha modificado ese test para ocultarlo. El visor añade control automático de
 color con burst de confianza, mediana y ganancia limitada a 0,8–1,25.
 Las pruebas RGB verifican que esa compensación mantiene el tono.
+
+### Rendimiento de la conversión CVBS
+
+La primera comparación real IQ → D32 → IQ recibió NTSC en los tres tramos.
+D32 perdió el 25 % de las muestras del anillo: el discriminador consumía
+4,70 ciclos/byte y el trabajo completo 7,87, por encima de los seis ciclos
+por byte disponibles a 240 MHz / 40 MB/s. IQ perdió 0,16 % y 0,32 % en los
+tramos anterior/posterior. La diferencia de ventana AUTO entre tramos limita
+la comparación visual; estos porcentajes describen esa captura, no el alcance RF.
+
+La 0.2.1 usa una muestra por par (20 MS/s únicos) y sustituye la división por
+63 por un producto/desplazamiento exacto en el dominio acotado. El test C
+comprueba todas las sumas posibles de cuatro códigos de seis bits. El nuevo
+centro del promedio se desplaza 12,5 ns respecto al promedio de ocho bytes.
+La sonda de la Mini midió 2,379–2,380 ciclos/byte, unos 40 MB/s y cero
+overruns/late comunicados por DMA en tres tramos sin VTX. Eso todavía no
+prueba la carga del decodificador completo con vídeo ni continuidad interna.
+
+En la siguiente captura real de dos segundos, con la misma ventana `PLSB 5`
+en IQ → D32 → IQ, D32 comunicó 163840 bytes perdidos de 80052224 (0,20 %),
+cuatro overruns, dos late y ninguna readquisición. Su discriminador consumió
+2,91 ciclos/byte y el trabajo completo 5,74: el 0,20 % es pérdida de muestras,
+no porcentaje de CPU libre. Los tramos IQ perdieron 0,43 % y 0,60 %; el nivel
+previo cayó de 98 a 54 en el último, por lo que no se infiere una ganancia de
+alcance ni una comparación visual controlada de esos tres tramos. La captura
+NTSC D32 en color es real; conserva bandas y no alcanza la calidad de C5VRX AV.

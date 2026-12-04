@@ -78,7 +78,7 @@ def main():
     shutil.copyfile(ROOT / 'firmware/partitions-4mb.csv', DEST / 'partitions.csv')
     cmake = DEST / 'CMakeLists.txt'
     cmake.write_text(replace_once(cmake.read_text(), 'project(esp_sdr)',
-                                 'set(PROJECT_VER "video-usb-0.2.0")\nproject(esp_sdr)'))
+                                 'set(PROJECT_VER "video-usb-0.2.1")\nproject(esp_sdr)'))
     (DEST / 'video-upstream.json').write_text(json.dumps(META, indent=2) + '\n')
     print(DEST)
 

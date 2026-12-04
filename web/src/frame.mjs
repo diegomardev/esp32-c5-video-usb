@@ -2,6 +2,7 @@
 // VFL/VFC and Y'UV scales: ESPsoup / Peter Holzhauser, docs/espsoup-c5.md.
 // Colour reconstruction follows tools/vfm_color_view.py: per-line burst
 // reference, vertical interpolation/low-pass, horizontal interpolation, Y'UV RGB.
+import {coherentTime,rowPlan} from './line-coherence.mjs';
 export function activeRow(line,ntsc){
  if(ntsc){if(line>=22&&line<=261)return 2*(line-22);if(line>=285&&line<=524)return 2*(line-285)+1;}
  else{if(line>=23&&line<=310)return 2*(line-23);if(line>=336&&line<=623)return 2*(line-336)+1;}
@@ -9,9 +10,9 @@ export function activeRow(line,ntsc){
 }
 const fresh=(time,at,ttl)=>Number.isFinite(time)&&at-time>=0&&at-time<=ttl;
 export class VideoFrame{
- constructor(){this.colorEnabled=false;this.autoColor=true;this.deinterlace=true;this.saturation=1;this.reset();}
+ constructor(){this.colorEnabled=false;this.coherent=true;this.coherenceMs=80;this.autoColor=true;this.deinterlace=true;this.saturation=1;this.reset();}
  reset(){this.width=128;this.height=576;this.ntsc=false;this.allocateLuma();this.allocateColor(16);this.lastPacket=-Infinity;this.lastSeq=null;this.locked=false;this.receivedLines=0;this.receivedColorLines=0;this.gapSamples=0;}
- allocateLuma(){this.data=new Float32Array(this.width*this.height);this.rowAt=new Float64Array(this.height).fill(-Infinity);this.rowStamp=new Uint32Array(this.height);this.output=new Uint8ClampedArray(this.width*this.height*4);}
+ allocateLuma(){this.latestLumaStamp=0;this.latestLumaAt=-Infinity;this.hasLumaStamp=false;this.data=new Float32Array(this.width*this.height);this.rowAt=new Float64Array(this.height).fill(-Infinity);this.rowStamp=new Uint32Array(this.height);this.output=new Uint8ClampedArray(this.width*this.height*4);}
  allocateColor(segments){this.chromaGain=1;this.burstHistory=[];this.segments=segments;this.uv=new Float32Array(this.height*segments*2);this.colorAt=new Float64Array(this.height).fill(-Infinity);this.colorStamp=new Uint32Array(this.height);this.weakAt=new Float64Array(this.height).fill(-Infinity);}
  acceptSequence(seq){if(this.lastSeq!==null){const delta=(seq-this.lastSeq)>>>0;if(!delta||delta>=0x80000000)return false;}this.lastSeq=seq;return true;}
  ingest({header:h,payload},at=performance.now()){
@@ -25,7 +26,8 @@ export class VideoFrame{
    const row=activeRow(line,ntsc);if(row<0)continue;
    // Keep headroom until the final RGB conversion, rather than clipping Y first.
    for(let x=0;x<this.width;x++)this.data[row*this.width+x]=(payload[o+8+x]-64)*255/149;
-   this.rowAt[row]=at;this.rowStamp[row]=dv.getUint32(o+4,true);this.receivedLines++;changed=true;
+   this.rowAt[row]=at;this.rowStamp[row]=dv.getUint32(o+4,true);
+   if(!this.hasLumaStamp||((this.rowStamp[row]-this.latestLumaStamp)|0)>=0){this.latestLumaStamp=this.rowStamp[row];this.latestLumaAt=at;this.hasLumaStamp=true;}this.receivedLines++;changed=true;
   }
   return changed;
  }
@@ -69,17 +71,27 @@ export class VideoFrame{
   }
   return smooth;
  }
+ lumaPlan(at,ttl){
+  const rows=[];
+  for(let y=0;y<this.height;y+=this.deinterlace?2:1){
+   let source=y;
+   if(this.deinterlace){const other=Math.min(y+1,this.height-1),delta=(this.rowStamp[other]-this.rowStamp[y])|0;if(this.rowAt[other]>this.rowAt[y]||(this.rowAt[other]===this.rowAt[y]&&delta>0))source=other;}
+   if(!fresh(this.rowAt[source],at,ttl)||!coherentTime(this.rowStamp[source],this.rowAt[source],this.latestLumaStamp,this.latestLumaAt,this.coherenceMs))continue;
+   rows.push({y,source});if(this.deinterlace&&y+1<this.height)rows.push({y:y+1,source});
+  }
+  return rowPlan(rows,this.height);
+ }
  rgba(at=performance.now(),ttl=2000){
-  const out=this.output,uv=this.colorEnabled?this.colorPlane(at):null,stride=2*this.segments,colorGain=this.saturation*(this.autoColor?this.chromaGain:1);
+  const out=this.output,uv=this.colorEnabled?this.colorPlane(at):null,stride=2*this.segments,colorGain=this.saturation*(this.autoColor?this.chromaGain:1),plan=this.coherent?this.lumaPlan(at,ttl):null;
   for(let y=0;y<this.height;y++){
    // Bob deinterlacing: use the freshest row in each field pair instead of
    // weaving differently aged fields across moving objects.
    const pair=y&~1,other=Math.min(pair+1,this.height-1);
    const source=this.deinterlace?(this.rowAt[pair]>=this.rowAt[other]?pair:other):y;
-   const valid=fresh(this.rowAt[source],at,ttl);
+   const line=plan?.[y],valid=plan?Boolean(line):fresh(this.rowAt[source],at,ttl);
    for(let x=0;x<this.width;x++){
     const o=(y*this.width+x)*4;if(!valid){out[o]=out[o+1]=out[o+2]=0;out[o+3]=255;continue;}
-    const Y=this.data[source*this.width+x];let U=0,V=0;
+    const Y=plan?this.data[line.a*this.width+x]*(1-line.mix)+this.data[line.b*this.width+x]*line.mix:this.data[source*this.width+x];let U=0,V=0;
     if(uv){const cx=(x+.5)*this.segments/this.width-.5,left=Math.max(0,Math.min(this.segments-1,Math.floor(cx))),right=Math.max(0,Math.min(this.segments-1,Math.floor(cx)+1)),t=Math.max(0,Math.min(1,cx-Math.floor(cx)));
      U=(uv[y*stride+left*2]*(1-t)+uv[y*stride+right*2]*t)*colorGain;
      V=(uv[y*stride+left*2+1]*(1-t)+uv[y*stride+right*2+1]*t)*colorGain;}

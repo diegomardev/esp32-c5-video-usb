@@ -172,3 +172,13 @@ loopback finito de 25 MB/s en el bucle de vídeo. El control de color de la web
 usa la amplitud del burst con mediana y límites, siguiendo la opción ACC del
 visor de ESPsoup. [Contrato y límites de la prueba](FIRMWARE.md#captura-d32-experimental).
 Todavía no se afirma mejora de la imagen física ni continuidad exacta.
+
+
+La repetición con arranque limpio recuperó NTSC en la ruta IQ. Una comparación
+posterior recibió imagen en IQ, D32 e IQ de nuevo. La primera falta de señal
+no se atribuye de forma demostrada al firmware ni al VTX. Desde entonces las
+capturas nativas reservan el USB con exclusión para impedir otro lector de
+Chrome. La 0.2.1 elimina el cuello de botella de conversión CVBS; consultar
+las cifras y límites en [Firmware](FIRMWARE.md#rendimiento-de-la-conversión-cvbs).
+El visor 0.3.1 aborda la mezcla de filas antiguas por separado de la separación
+de color, que sigue necesitando mejora.

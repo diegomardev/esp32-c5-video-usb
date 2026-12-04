@@ -48,3 +48,26 @@ que la placa no ha capturado. Las capturas privadas no se publican en GitHub.
 
 La prueba visual con la cámara ya mostró color recibido y defectos intensos.
 La revisión y las mediciones pendientes están en [RECEIVER-REVIEW.md](RECEIVER-REVIEW.md).
+
+
+## Rastros temporales · visor 0.3.1
+
+El visor anterior conservaba luminancia por fila durante dos segundos y
+mezclaba filas recibidas en momentos distintos. El modo «Reducir rastros de
+imagen», activo inicialmente, elige luminancia de una ventana de 80 ms según
+los timestamps de captura VFL, con manejo del rollover de 32 bits. Completa
+los huecos con filas cercanas del mismo intervalo y limita la distancia
+vertical de esa reconstrucción. Interpolar sacrifica parte del detalle
+vertical; no inventa detalle capturado. Puede desactivarse para comparar.
+
+Ante una pausa, conserva la última composición y mantiene la caducidad
+global; la ventana no es un temporizador que ennegrezca la imagen a los 80 ms.
+La crominancia mantiene su interpolación anterior: en el replay real, exigir
+también 80 ms dejó demasiado pocas muestras de color y empeoró los artefactos.
+No se promueve ese cambio. La comparación de la misma captura con/sin color
+mostró que las bandas de color requieren además mejorar la separación y
+referencia de crominancia; el cambio temporal no elimina todos esos defectos.
+
+Se verificó con una regresión que una fila clara antigua no puede quedar
+sobre una imagen nueva oscura, y con replay del NTSC real. Las capturas de
+la cámara permanecen privadas.
