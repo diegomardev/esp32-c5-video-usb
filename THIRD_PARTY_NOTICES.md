@@ -26,7 +26,8 @@ Referencia: **C5VRX por Twotoz y los colaboradores de C5VRX**.
 [Repositorio canónico](https://github.com/Twotoz/C5VRX) y
 [web oficial, con enlace a su Discord](https://twotoz.github.io/C5VRX/).
 Su recepción mediante MODEM_DIAG/PARLIO inspira partes del upstream elegido.
-El banco aislado `firmware/experiments/bs-bench` reutiliza su programa
+El banco aislado `firmware/experiments/bs-bench` y la captura experimental
+`firmware/overlay/video_bs_rx.h` reutilizan su programa
 `main/d32.bsasm`, incluida su LUT, sin modificar, de la revisión
 `8fd2055607b3a7b1f5f7a37f8e2583b0d55a3b7f`. El generador de vectores adapta
 el modelo `research/sim.py::_pair_codes` de esa misma revisión. Se conservan

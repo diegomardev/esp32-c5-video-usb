@@ -5,6 +5,7 @@ No downloads, SDK mutation, serial access or flashing. Re-run after editing
 the overlay; the disposable project lives under the ignored work/ directory.
 """
 import difflib
+import importlib.util
 import json
 from pathlib import Path
 import shutil
@@ -50,6 +51,10 @@ def main():
     (DEST / 'video-adaptation.patch').write_text(''.join(difflib.unified_diff(
         original.splitlines(True), adapted.splitlines(True),
         fromfile='upstream/receiver.c', tofile='video/receiver.c')))
+    spec = importlib.util.spec_from_file_location('adapt_cvbs', ROOT / 'scripts/adapt-cvbs.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.adapt(DEST)
     # Explicit order prevents the upstream 2 MB / UART defaults overriding ours.
     defaults = '\n'.join((SOURCE / f).read_text() for f in (
         'sdkconfig.defaults', 'sdkconfig.defaults.esp32c5'))
@@ -73,7 +78,7 @@ def main():
     shutil.copyfile(ROOT / 'firmware/partitions-4mb.csv', DEST / 'partitions.csv')
     cmake = DEST / 'CMakeLists.txt'
     cmake.write_text(replace_once(cmake.read_text(), 'project(esp_sdr)',
-                                 'set(PROJECT_VER "video-usb-0.1.1")\nproject(esp_sdr)'))
+                                 'set(PROJECT_VER "video-usb-0.2.0")\nproject(esp_sdr)'))
     (DEST / 'video-upstream.json').write_text(json.dumps(META, indent=2) + '\n')
     print(DEST)
 

@@ -25,3 +25,13 @@ test('deinterlacing uses the latest field row and preserves observed row coverag
 test('colour payload lengths are checked before changing frame state',()=>{
  const f=new VideoFrame(),packet=color(1,.2,0);packet.payload=packet.payload.slice(1);assert.throws(()=>f.ingestColor(packet),/Incomplete/);assert.equal(f.lastSeq,null);
 });
+
+test('automatic colour gain follows a trusted burst with bounded amplification and unchanged hue',()=>{
+ const f=new VideoFrame();f.colorEnabled=true;f.ingest(luma(1,.5),0);f.ingestColor(color(2,.05,.1,{burst:16}),0);assert.equal(f.chromaGain,1.25);
+ const rgb=Uint8Array.from(f.rgba(1)),y=f.data[0],r=rgb[0]-y,b=rgb[2]-y;assert.ok(Math.abs((r*.877)/(b*.493)-2)<.15);
+ f.autoColor=false;assert.ok(f.rgba(1)[0]<rgb[0]);
+ f.reset();assert.equal(f.chromaGain,1);assert.equal(f.burstHistory.length,0);
+});
+test('weak bursts do not drive automatic colour gain',()=>{
+ const f=new VideoFrame();f.colorEnabled=true;f.ingest(luma(1,.5),0);f.ingestColor(color(2,.1,.2,{burst:5}),0);assert.equal(f.chromaGain,1);assert.equal(f.burstHistory.length,0);
+});

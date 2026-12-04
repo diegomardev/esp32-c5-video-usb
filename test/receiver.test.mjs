@@ -37,3 +37,10 @@ test('reads capture/sync/DC diagnostics only after stopping and never changes ra
  const {t,sent}=mock(),base=t.command;t.command=async c=>c.endsWith('?')?(sent.push(c),c==='DSTAT?'?'DSTAT vfm blocks 10':c==='PSTAT?'?'PSTAT lost 0':c==='DCCAL?'?'DCCAL after 0 0':c==='PCFG?'?'PCFG edge 0':'GAIN MANUAL 34'):base(c);
  const r=new VideoReceiver({transport:t});await r.identify();await r.start();const count=sent.length;await assert.rejects(r.diagnostics(),/Stop video/);assert.equal(sent.length,count);await r.stop();const before=sent.length,report=await r.diagnostics();assert.deepEqual(sent.slice(before),['DSTAT?','PSTAT?','DCCAL?','GAIN?','PCFG?']);assert.ok(report.includes('PSTAT lost 0'));
 });
+
+test('D32 mode is refused before retuning on old firmware',async()=>{
+ const {t,sent}=mock(),r=new VideoReceiver({transport:t});await r.identify();const before=[...sent];await assert.rejects(r.start({capture:'d32'}),/D32/);assert.deepEqual(sent,before);
+});
+test('D32 capture and baseline explicitly select their matching volatile decoder mode',async()=>{
+ const {t,sent}=mock(),base=t.command;t.command=async c=>c==='CAPS'?'CAPS DEMODFM PARLIO VFMCOLOR VBSD32':base(c);const r=new VideoReceiver({transport:t});await r.identify();await r.start({capture:'d32'});assert.ok(sent.includes('PVBS 1'));assert.ok(sent.includes('VFM 2 2 128 0 0 1 800 32 0 1'));await r.stop();await r.start();assert.ok(sent.includes('PVBS 0'));
+});

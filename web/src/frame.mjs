@@ -9,10 +9,10 @@ export function activeRow(line,ntsc){
 }
 const fresh=(time,at,ttl)=>Number.isFinite(time)&&at-time>=0&&at-time<=ttl;
 export class VideoFrame{
- constructor(){this.colorEnabled=false;this.deinterlace=true;this.saturation=1;this.reset();}
+ constructor(){this.colorEnabled=false;this.autoColor=true;this.deinterlace=true;this.saturation=1;this.reset();}
  reset(){this.width=128;this.height=576;this.ntsc=false;this.allocateLuma();this.allocateColor(16);this.lastPacket=-Infinity;this.lastSeq=null;this.locked=false;this.receivedLines=0;this.receivedColorLines=0;this.gapSamples=0;}
  allocateLuma(){this.data=new Float32Array(this.width*this.height);this.rowAt=new Float64Array(this.height).fill(-Infinity);this.rowStamp=new Uint32Array(this.height);this.output=new Uint8ClampedArray(this.width*this.height*4);}
- allocateColor(segments){this.segments=segments;this.uv=new Float32Array(this.height*segments*2);this.colorAt=new Float64Array(this.height).fill(-Infinity);this.colorStamp=new Uint32Array(this.height);this.weakAt=new Float64Array(this.height).fill(-Infinity);}
+ allocateColor(segments){this.chromaGain=1;this.burstHistory=[];this.segments=segments;this.uv=new Float32Array(this.height*segments*2);this.colorAt=new Float64Array(this.height).fill(-Infinity);this.colorStamp=new Uint32Array(this.height);this.weakAt=new Float64Array(this.height).fill(-Infinity);}
  acceptSequence(seq){if(this.lastSeq!==null){const delta=(seq-this.lastSeq)>>>0;if(!delta||delta>=0x80000000)return false;}this.lastSeq=seq;return true;}
  ingest({header:h,payload},at=performance.now()){
   if(payload.length!==h.lines*(8+h.pixels))throw Error('Incomplete line payload');
@@ -38,6 +38,9 @@ export class VideoFrame{
    if(!(flags&8)||Boolean(flags&32)!==this.ntsc)continue;
    const row=activeRow(dv.getUint16(o,true),this.ntsc);if(row<0)continue;
    if((flags&4)||payload[o+3]<4){this.colorAt[row]=-Infinity;this.weakAt[row]=at;continue;}
+   // Bounded automatic colour control, following ESPsoup's burst reference.
+   // Median rejects individual noisy lines; do not amplify weak/noisy bursts.
+   const burst=payload[o+3];if(burst>=16&&burst<=48){this.burstHistory.push(burst);if(this.burstHistory.length>31)this.burstHistory.shift();const ordered=[...this.burstHistory].sort((a,b)=>a-b),target=Math.max(.8,Math.min(1.25,32/ordered[ordered.length>>1]));this.chromaGain=this.burstHistory.length===1?target:this.chromaGain+.1*(target-this.chromaGain);}
    for(let k=0;k<2*this.segments;k++)this.uv[row*2*this.segments+k]=dv.getInt8(o+10+k)*255/149;
    this.colorAt[row]=at;this.weakAt[row]=-Infinity;this.colorStamp[row]=dv.getUint32(o+4,true);this.receivedColorLines++;changed=true;
   }
@@ -67,7 +70,7 @@ export class VideoFrame{
   return smooth;
  }
  rgba(at=performance.now(),ttl=2000){
-  const out=this.output,uv=this.colorEnabled?this.colorPlane(at):null,stride=2*this.segments;
+  const out=this.output,uv=this.colorEnabled?this.colorPlane(at):null,stride=2*this.segments,colorGain=this.saturation*(this.autoColor?this.chromaGain:1);
   for(let y=0;y<this.height;y++){
    // Bob deinterlacing: use the freshest row in each field pair instead of
    // weaving differently aged fields across moving objects.
@@ -78,8 +81,8 @@ export class VideoFrame{
     const o=(y*this.width+x)*4;if(!valid){out[o]=out[o+1]=out[o+2]=0;out[o+3]=255;continue;}
     const Y=this.data[source*this.width+x];let U=0,V=0;
     if(uv){const cx=(x+.5)*this.segments/this.width-.5,left=Math.max(0,Math.min(this.segments-1,Math.floor(cx))),right=Math.max(0,Math.min(this.segments-1,Math.floor(cx)+1)),t=Math.max(0,Math.min(1,cx-Math.floor(cx)));
-     U=(uv[y*stride+left*2]*(1-t)+uv[y*stride+right*2]*t)*this.saturation;
-     V=(uv[y*stride+left*2+1]*(1-t)+uv[y*stride+right*2+1]*t)*this.saturation;}
+     U=(uv[y*stride+left*2]*(1-t)+uv[y*stride+right*2]*t)*colorGain;
+     V=(uv[y*stride+left*2+1]*(1-t)+uv[y*stride+right*2+1]*t)*colorGain;}
     const R=Y+V/.877,B=Y+U/.493,G=(Y-.299*R-.114*B)/.587;
     out[o]=R;out[o+1]=G;out[o+2]=B;out[o+3]=255;
    }

@@ -162,3 +162,13 @@ en montajes RX/TX. Este ensayo utiliza uno solo.
 El banco se instaló únicamente en el slot de aplicación. Se restauró el
 firmware de vídeo anterior y se verificó contra el respaldo. Las capturas de
 cámara y las copias completas de flash permanecen fuera del repositorio.
+
+
+## Adaptación continua D32 · en prueba
+
+Se implementó un único BitScrambler RX, con orden Q/I y decodificación CVBS
+explícitos, conservando el receptor IQ como comparación. No se insertó el
+loopback finito de 25 MB/s en el bucle de vídeo. El control de color de la web
+usa la amplitud del burst con mediana y límites, siguiendo la opción ACC del
+visor de ESPsoup. [Contrato y límites de la prueba](FIRMWARE.md#captura-d32-experimental).
+Todavía no se afirma mejora de la imagen física ni continuidad exacta.

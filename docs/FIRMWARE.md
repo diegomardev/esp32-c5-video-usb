@@ -6,10 +6,11 @@ la salida AV ni necesita el DAC de resistencias de C5VRX.
 
 ## Adaptación de este proyecto
 
-La versión `video-usb-0.1.1` se construye a partir del submódulo fijado, sin
+La versión `video-usb-0.2.0` se construye a partir del submódulo fijado, sin
 modificarlo. `scripts/prepare-firmware.py` genera el proyecto temporal en
-`work/firmware-project`, aplica el cambio de arranque y deja un diff junto
-al código generado.
+`work/firmware-project`, aplica el arranque sin persistencia y el overlay de captura/color de
+`scripts/adapt-cvbs.py`. El diff de arranque queda junto al código generado;
+el overlay y su programa D32 están versionados por separado.
 
 - ESP32-C5 con flash de 4 MB, sin PSRAM; USB Serial/JTAG nativo.
 - UART opcional desactivado para dejar libres sus GPIO.
@@ -79,3 +80,31 @@ es volátil; el visor no envía comandos de guardado.
 La imagen se recibe progresivamente por líneas. Un presupuesto USB inferior a
 la tasa de todas las líneas puede rellenar la imagen durante varios campos;
 no equivale a recibir cada fotograma completo a 25/30 fps.
+
+## Captura D32 experimental
+
+La capacidad `VBSD32` permite `PVBS 0` (IQ/CPU anterior) y `PVBS 1`
+(un solo BitScrambler RX con el programa D32 de C5VRX por Twotoz y sus
+colaboradores). `PVBS?` identifica la selección. Los cambios son volátiles
+y se efectúan con el vídeo detenido. No hay DAC ni BitScrambler TX.
+
+La entrada es Q4/I4, I en nibble alto, 40 MS/s. La salida de D32 mantiene
+el tamaño de bytes con códigos CVBS de seis bits duplicados; los dos bits
+superiores son estado. La CPU enmascara esos bits, produce bins de
+luminancia a 5 MS/s y mezcla la crominancia con el burst de cada línea.
+Se conservan los formatos VFL/VFC y los consumidores de IQ siguen usando
+la ruta cruda. El color D32 se solicita con 32 segmentos y paso 1.
+
+`PVPROBE` mide 200 ms sin necesitar VTX y solo examina 256 bytes por bloque.
+Examinar todos los bytes sobrecargaba al propio observador. En la Mini se
+comunicaron unos 40 MB/s y cero overruns/late de DMA con la sonda ligera.
+La igualdad de pares fue aproximadamente del 99,4 % en la alineación mejor;
+**no valida equivalencia ni continuidad exacta**, ni descarta pérdidas internas.
+La calidad RF y la estabilidad con movimiento siguen pendientes de comparar.
+
+El nuevo decodificador pasa la prueba C de representación y unidades. El
+modelo de D32 con IQ sintético PAL/NTSC conserva sync y tono; la prueba
+estricta original de ESPsoup detecta menor saturación en cuatro casos. No se
+ha modificado ese test para ocultarlo. El visor añade control automático de
+color con burst de confianza, mediana y ganancia limitada a 0,8–1,25.
+Las pruebas RGB verifican que esa compensación mantiene el tono.
