@@ -1,3 +1,4 @@
+import {parseCaptureStats} from './capture-stats.mjs';
 // SPDX-License-Identifier: GPL-3.0-only
 import {VideoFrame} from './frame.mjs';
 export function videoOptions(value={}){const o={frequency:5843,gain:34,pixels:256,standard:0,budget:800,color:true,segments:16,loOffset:0,capture:'iq',...value};
@@ -7,6 +8,7 @@ export class VideoReceiver{
  constructor({transport,canStart=()=>true,acquire=async()=>()=>{},onState=()=>{},now=()=>performance.now(),recoveryAfterMs=1500}){Object.assign(this,{transport,canStart,acquire,onState,now,recoveryAfterMs});this.endSerial=0;this.recoveries=0;this.frame=new VideoFrame();this.state='disconnected';this.generation=0;this.errors=0;this.unsubscribe=transport.subscribe(m=>this.message(m));}
  change(state,error=null){this.state=state;this.onState({state,error});}
  message(m){
+  if(m.kind==='text'&&m.line.startsWith('VFS ')){const stats=parseCaptureStats(m.line);if(stats)this.captureStats={...stats,at:this.now()};return;}
   if(m.kind==='picture'&&this.state==='receiving'){
    const at=this.now();if(this.frame.ingestPicture(m,at))this.lastVideoAt=at;
   }else if(m.kind==='lines'&&this.state==='receiving'){
@@ -22,7 +24,7 @@ export class VideoReceiver{
   const commands=[`FREQ ${options.frequency+options.loOffset}`,`GAIN MANUAL ${options.gain}`,'VFMSRC 1','PLSB AUTO',...(this.framed?['PVFRAME 1']:[]),...(this.capabilities.has('VBSD32')?[`PVBS ${options.capture==='d32'?1:0}`]:[])];
   for(const command of commands){if(generation!==this.generation)return;await this.transport.command(command);}
   if(generation!==this.generation)return;
-  this.frame.reset(this.state==='recovering');this.frame.colorEnabled=options.color;
+  this.captureStats=null;this.frame.reset(this.state==='recovering');this.frame.colorEnabled=options.color;
   const endSerial=this.endSerial;
   await this.transport.command(`VFM 2 2 ${options.pixels} ${options.standard} 0 1 ${options.budget}${options.color?` ${this.framed?16:options.capture==='d32'?32:options.segments} 0 ${options.capture==='d32'?1:2}`:''}`,l=>l.startsWith('OK VFM '),8000);
   if(generation!==this.generation){

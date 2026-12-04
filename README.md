@@ -180,3 +180,17 @@ La interfaz se exporta como `mountVideoViewer` (`web/src/viewer.mjs`) y plantill
 USB/radio se puede inyectar sin reescribir los controles ni el renderizado.
 Tras editar el workspace de `web/index.html` o `web/style.css`, ejecutar
 `npm run sync-viewer`; la prueba de equivalencia comprueba el HTML y CSS.
+
+
+### Visor 0.5.3
+
+La conexión USB conserva su indicador y botón durante la readquisición de
+sincronismo. El estado de captura se muestra por separado; reajustar vídeo
+no cierra ni abre de nuevo el puerto. Se mantiene disponible Desconectar
+durante la recuperación. El firmware independiente no cambia.
+
+Con firmware que anuncia `LIVEVFS`, el visor muestra también el progreso de
+captura del ESP32 antes de recibir la primera imagen válida. Las líneas
+detectadas se distinguen de los fotogramas recibidos; no se rellenan imágenes
+ni se oculta la ausencia de vídeo. El firmware independiente 0.3.0 conserva
+sus binarios actuales; estos contadores nuevos corresponden al unificado 0.3.11.
