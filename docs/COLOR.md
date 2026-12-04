@@ -85,3 +85,19 @@ Los valores iniciales pasan a 256 píxeles y sintonía fina 0, coherentes con la
 de captura se conservan localmente tras validar sus rangos. La captura D32
 sigue siendo una elección explícita y requiere un firmware que anuncie esa
 capacidad; la calidad de la señal y las bandas de color siguen en desarrollo.
+
+
+## Perfil recomendado y actualizaciones · visor 0.3.3
+
+El perfil inicial del visor usa 256 píxeles, sintonía 0, ganancia 34, color,
+estándar automático, reducción de rastros y suavizado de entrelazado. Prefiere
+D32; al identificar firmware sin `VBSD32`, selecciona IQ compatible. El botón
+«Usar ajustes recomendados» recupera este perfil sin iniciar ni guardar nada
+en la placa. Los cambios explícitos de captura se conservan localmente.
+
+La verificación en Chrome detectó HTML actualizado junto con JavaScript
+anterior, que seguía dibujando el aviso central. La publicación genera ahora
+URLs con hash de contenido para CSS y para todo el grafo ESM: un cambio en
+un módulo también cambia las URLs de los módulos que lo importan. Esto evita
+que la caché mezcle control USB, reconstrucción y pantalla de versiones distintas.
+El árbol fuente sigue disponible sin transformar para desarrollo y pruebas.

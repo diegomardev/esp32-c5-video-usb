@@ -51,11 +51,14 @@ Para desarrollar localmente, con Node.js 24:
 ```sh
 npm test
 npm run check
+npm run build
 npm run dev
 ```
 
 La web está en `http://127.0.0.1:5180`. Chrome/Edge permiten Web Serial en HTTPS
-o localhost. El proyecto no necesita paquetes de JavaScript externos.
+o localhost. El proyecto no necesita paquetes de JavaScript externos. `npm run build`
+genera `work/site` con módulos y CSS identificados por su contenido; GitHub
+Pages publica ese resultado para evitar mezclar versiones desde la caché.
 
 ## Preparado para integrar en Laptimer
 
