@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {VideoReceiver,videoOptions} from '../web/src/receiver.mjs';
 function mock(info='C5SDR 6 burst 16380'){
- const sent=[],t={connected:true,subscribe(fn){this.listener=fn;return ()=>{};},async command(c){sent.push(c);if(c==='INFO')return info;if(c==='CAPS')return 'CAPS SPEC DEMODFM PARLIO';if(c.startsWith('VFM'))return 'OK VFM 20000000 2 128 0 0 1 400000 8192';if(c==='STOP')return 'END VFM 1 1 0 0 1 1 0 stop';return 'OK';}};return {t,sent};
+ const sent=[],t={connected:true,subscribe(fn){this.listener=fn;return ()=>{};},async command(c){sent.push(c);if(c==='INFO')return info;if(c==='CAPS')return 'CAPS SPEC DEMODFM PARLIO VFMCOLOR';if(c.startsWith('VFM'))return 'OK VFM 20000000 2 128 0 0 1 400000 8192';if(c==='STOP')return 'END VFM 1 1 0 0 1 1 0 stop';return 'OK';}};return {t,sent};
 }
 test('detects existing Laptimer firmware using only INFO and refuses to retune it',async()=>{
  const {t,sent}=mock('INFO widscan58|esp32c5|1|0.3.4'),r=new VideoReceiver({transport:t});await assert.rejects(r.identify(),/Laptimer/);assert.deepEqual(sent,['INFO']);await assert.rejects(r.start(),/unavailable/);assert.equal(sent.length,1);
@@ -24,4 +24,11 @@ test('spontaneous end and disconnect free ownership without a stale stop request
 });
 test('settings are bounded and invalid inputs produce no USB commands',()=>{
  for(const value of [{frequency:6000},{gain:100},{pixels:512},{standard:3},{budget:900}])assert.throws(()=>videoOptions(value));
+});
+
+test('requests colour and twice the old USB budget by default, with no save commands',async()=>{
+ const {t,sent}=mock(),r=new VideoReceiver({transport:t});await r.identify();await r.start();assert.ok(sent.includes('VFM 2 2 128 0 0 1 800 16 0 2'));assert.equal(r.frame.colorEnabled,true);
+});
+test('refuses colour before retuning when the firmware lacks VFMCOLOR; mono remains available',async()=>{
+ const {t,sent}=mock(),original=t.command;t.command=c=>c==='CAPS'?Promise.resolve('CAPS DEMODFM PARLIO'):original(c);const r=new VideoReceiver({transport:t});await r.identify();await assert.rejects(r.start(),/VFMCOLOR/);assert.deepEqual(sent,['INFO']);await r.start({color:false});assert.ok(sent.includes('VFM 2 2 128 0 0 1 800'));assert.equal(r.frame.colorEnabled,false);
 });

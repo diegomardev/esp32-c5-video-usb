@@ -6,11 +6,13 @@ Visor experimental de vídeo analógico PAL/NTSC por USB con un ESP32-C5.
 Proyecto independiente de [Laptimer ESP32](https://github.com/diegomardev/laptimer-esp32),
 con módulos preparados para una integración posterior.
 
-## Estado real · v0.1.1
+## Estado real · v0.2.0
 
 - Web funcional en español/inglés y tema claro/oscuro.
 - Parser del protocolo VFL de ESPsoup con CRC32 y límites de memoria.
-- Reconstrucción monocroma de líneas PAL/NTSC, entrelazado y caducidad de filas.
+- Reconstrucción de luminancia y color PAL/NTSC (VFL/VFC), suavizado y caducidad.
+- Color por defecto, saturación, desentrelazado opcional y sintonía fina.
+- Presupuesto USB de 800 kB/s y dibujo hasta 25 Hz; no son 25 fotogramas completos/s.
 - Transporte Web Serial, detección de capacidades y controles de un solo canal.
 - Demostración explícita con patrón sintético, sin usar la placa.
 - Pruebas automáticas de datos fragmentados, corrupción, sincronismo,
@@ -28,6 +30,10 @@ El código de firmware y su compilación están en `firmware/` y `scripts/`.
 Todavía no se ofrece un instalador web.
 La prueba de vídeo usa una aplicación independiente que sustituye temporalmente
 al Laptimer; los datos se conservan y se guarda un respaldo antes de probar.
+
+La nueva ruta de color ha pasado pruebas RGB y con la salida real del
+demodulador C usando patrones PAL/NTSC. La prueba de color con la cámara
+real sigue pendiente.
 
 ## Probar la web
 
@@ -71,7 +77,7 @@ Con un solo C5, la primera integración alternará vídeo de un canal y
 cronometraje de varios pilotos. No se da por hecho que funcionen simultáneamente.
 
 [Contrato de integración](docs/INTEGRATION.md) · [Firmware y prueba física](docs/FIRMWARE.md) ·
-[Protocolo y validación](docs/VALIDATION.md).
+[Protocolo y validación](docs/VALIDATION.md) · [Color y calidad](docs/COLOR.md).
 
 ## Fuentes y créditos
 

@@ -1,8 +1,10 @@
 # Procedencia y licencias
 
 El cliente JavaScript, el visor, sus pruebas y la documentación de integración
-son código de este proyecto bajo GPL-3.0-only. El formato VFL y la numeración
-de líneas se implementan siguiendo la documentación de ESPsoup.
+son código de este proyecto bajo GPL-3.0-only. Los formatos VFL/VFC y la numeración de líneas se implementan siguiendo la
+documentación de ESPsoup. La reconstrucción de color (interpolación U/V,
+filtro vertical y conversión a RGB) sigue su referencia `tools/vfm_color_view.py`,
+Copyright © 2026 ESPsoup contributors / Peter Holzhauser, GPL-3.0-or-later.
 
 ## ESPsoup y ESPARGOS
 

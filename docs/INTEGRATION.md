@@ -26,7 +26,7 @@ contra carreras entre acciones.
 - `connected`: booleano.
 - `command(text, match, timeoutMs, options)`: promesa de respuesta de texto.
 - `subscribe(listener)`: devuelve función para cancelar la suscripción.
-- Mensajes `{kind:'text', line}`, `{kind:'lines', header, payload}`,
+- Mensajes `{kind:'text', line}`, `{kind:'lines', header, payload}`, `{kind:'color', header, payload}`,
   `{kind:'error', code}`, `{kind:'fault', error}` y `{kind:'closed'}`.
 
 El adaptador Web Serial de esta versión abre su propio puerto. En el Laptimer
@@ -58,9 +58,11 @@ no protege frente a otro cliente USB o una reconexión.
 
 No se mezclan líneas de vídeo con las vueltas, los perfiles o la copia del evento.
 Las filas de imagen caducan a los dos segundos; una imagen sin sincronismo
-vertical no se etiqueta como recepción válida. El dibujo está limitado a 10 Hz,
+vertical no se etiqueta como recepción válida. El dibujo está limitado a 25 Hz,
 independiente de la frecuencia de los paquetes USB. La demostración siempre
 se marca como tal.
 
 La primera integración reutilizará estos módulos como una vista del Laptimer.
 No requiere copiar su aplicación completa ni añadir paquetes al cronómetro.
+
+La ruta de color y los límites de calidad se documentan en [COLOR.md](COLOR.md).
