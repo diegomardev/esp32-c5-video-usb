@@ -6,7 +6,7 @@
 import {VideoReceiver} from './src/receiver.mjs';
 const receiver = new VideoReceiver({
   transport,                     // conectado, comando/respuesta y suscripción
-  canStart: () => !race.running,
+  canStart: () => !isBusy(),        // callback del Laptimer: manga/cuenta atrás/flasheo
   acquire: () => radio.acquire('video'), // devuelve función release
   onState: state => updateVideoControls(state),
 });
